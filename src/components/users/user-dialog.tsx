@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   UserCheck,
   Calculator,
+  ChefHat,
   KeyRound,
   Copy,
   Check,
@@ -141,12 +142,18 @@ function UserForm({
       colorClass: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10",
       borderClass: "border-emerald-500/30 hover:border-emerald-500",
     },
+    {
+      role: Role.KITCHEN,
+      icon: ChefHat,
+      colorClass: "text-orange-600 dark:text-orange-400 bg-orange-500/10",
+      borderClass: "border-orange-500/30 hover:border-orange-500",
+    },
   ];
 
-  // المدير يمكنه فقط إدارة الكاشير
+  // المدير يمكنه فقط إدارة الكاشير والمطبخ
   const roleOptions =
     currentUserRole === "MANAGER"
-      ? allRoleOptions.filter((r) => r.role === Role.CASHIER)
+      ? allRoleOptions.filter((r) => r.role === Role.CASHIER || r.role === Role.KITCHEN)
       : allRoleOptions;
 
   async function handleCopy() {

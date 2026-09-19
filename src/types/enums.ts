@@ -13,6 +13,7 @@ export const Role = {
   OWNER: "OWNER",
   MANAGER: "MANAGER",
   CASHIER: "CASHIER",
+  KITCHEN: "KITCHEN",
 } as const;
 export type Role = (typeof Role)[keyof typeof Role];
 

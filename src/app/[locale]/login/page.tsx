@@ -9,7 +9,7 @@ export default async function LoginPage({ params }: { params: Promise<{ locale: 
   setRequestLocale(locale);
 
   const user = await getSessionUser();
-  if (user) redirect("/");
+  if (user) redirect(user.role === "KITCHEN" ? `/${locale}/kitchen` : "/");
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 p-6">

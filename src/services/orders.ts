@@ -763,3 +763,118 @@ export async function getDashboardOverview(userId: string, role: Role): Promise<
     ownerInsights,
   };
 }
+
+export interface KitchenOrderItem {
+  id: string;
+  quantity: number;
+  productName: string;
+  productDescription?: string | null;
+}
+
+export interface KitchenOrder {
+  id: string;
+  orderNumber: string;
+  externalId?: string | null;
+  status: OrderStatus;
+  createdAt: Date;
+  confirmedAt?: Date | null;
+  preparingAt?: Date | null;
+  readyAt?: Date | null;
+  notes?: string | null;
+  brand: {
+    id: string;
+    name: string;
+  };
+  platform: {
+    id: string;
+    name: string;
+  };
+  customerName: string;
+  items: KitchenOrderItem[];
+}
+
+/**
+ * Lists active kitchen orders with strict zero-financial and zero-contact data sanitization.
+ * Only orders in CONFIRMED, PREPARING (and optionally recent READY) are returned.
+ */
+export async function listKitchenOrders(options: {
+  brandId?: string;
+  includeReady?: boolean;
+} = {}): Promise<KitchenOrder[]> {
+  const where: Prisma.OrderWhereInput = {};
+
+  if (options.brandId) {
+    where.brandId = options.brandId;
+  }
+
+  if (options.includeReady) {
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    where.OR = [
+      { status: { in: [OrderStatus.CONFIRMED, OrderStatus.PREPARING] } },
+      {
+        status: OrderStatus.READY,
+        readyAt: { gte: twoHoursAgo },
+      },
+    ];
+  } else {
+    where.status = { in: [OrderStatus.CONFIRMED, OrderStatus.PREPARING] };
+  }
+
+  const orders = await prisma.order.findMany({
+    where,
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      orderNumber: true,
+      externalId: true,
+      status: true,
+      createdAt: true,
+      confirmedAt: true,
+      preparingAt: true,
+      readyAt: true,
+      notes: true,
+      brand: {
+        select: { id: true, name: true },
+      },
+      platform: {
+        select: { id: true, name: true },
+      },
+      customer: {
+        select: { name: true },
+      },
+      items: {
+        select: {
+          id: true,
+          quantity: true,
+          product: {
+            select: {
+              name: true,
+              description: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  return orders.map((o) => ({
+    id: o.id,
+    orderNumber: o.orderNumber,
+    externalId: o.externalId,
+    status: o.status,
+    createdAt: o.createdAt,
+    confirmedAt: o.confirmedAt,
+    preparingAt: o.preparingAt,
+    readyAt: o.readyAt,
+    notes: o.notes,
+    brand: o.brand,
+    platform: o.platform,
+    customerName: o.customer.name,
+    items: o.items.map((i) => ({
+      id: i.id,
+      quantity: i.quantity,
+      productName: i.product.name,
+      productDescription: i.product.description,
+    })),
+  }));
+}

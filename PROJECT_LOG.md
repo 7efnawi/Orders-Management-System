@@ -3,6 +3,45 @@
 > Architecture Decision Record مبسّط — يتحدث **في نفس اللحظة** مع أي تغيير (Directives §0).
 > الإدخال الجديد فوق، والأقدم تحت.
 
+## [2026-09-19] إطلاق المرحلة 2C: شاشة المطبخ KDS ودور المطبخ المخصص وحظر البيانات المالية (Phase 2C: Kitchen Display System & Dedicated Kitchen Role)
+**النوع:** Feature, Architecture, Kitchen Ergonomics & Commercial Security
+**الدافع والمشكلة:**
+- استكمالاً لتحويل النظام إلى منتج تجاري متكامل للمطابخ السحابية والمطاعم المتعددة، تطلب الأمر شاشة تحضير مخصصة للمطبخ (Kitchen Display System - KDS) تضمن:
+  1. إنشاء دور وصلاحية مستقلة `Role.KITCHEN` في قاعدة البيانات ونظام المصادقة.
+  2. عزل واجهة المطبخ تماماً عن لوحة التحكم والتقارير المالية وحركات الصندوق والعملاء لمنع أي تسريب للمعلومات الحساسة.
+  3. حظر تام للبيانات المالية (Zero Financial Disclosure): عدم إرجاع أو عرض أي أسعار، أو إجماليات، أو رسوم توصيل، أو خصومات، أو طرق دفع في شاشة المطبخ لحماية السرية التجارية من طاقم التحضير.
+  4. حماية خصوصية العملاء (Customer Privacy): حجب أرقام هواتف وعناوين العملاء الكاملة والاكتفاء باسم العميل فقط.
+  5. بيئة عمل وملمس مخصص لطهاة المطبخ (Chef Touch Ergonomics): شاشة تعمل باللمس للأيدي المبللة بأزرار بارتفاع `>= 56px` وأرقام طلبات عملاقة `#1042` وصندوق تحذيرات لملاحظات وتعديلات الشيف.
+  6. تنبيه صوتي فوري (Audio Chime): جرس تنبيه رنان ثنائي التردد (D5 -> A5) مبني عبر Web Audio API بدون ملفات MP3 خارجية، مع تحديث تلقائي للطلبات كل 10 ثوانٍ وحساب لحظي لعدادات الوقت مع وميض أحمر للطلبات المتأخرة (`>= 15` دقيقة).
+**اللي اتعمل:**
+1. **قاعدة البيانات ونظام الأدوار والمصادقة (`Role.KITCHEN`):**
+   - إضافة دور `KITCHEN` إلى `enum Role` في `prisma/schema.prisma` ومزامنته مع Supabase Postgres وتوليد Prisma Client.
+   - دعم الدور في `src/types/enums.ts` و `src/lib/auth.ts` مع توجيه مباشر للمطبخ عند تسجيل الدخول `/kitchen`.
+   - حظر وصول مستخدمي المطبخ إلى `/[locale]/(dashboard)` وتوجيههم الصارم إلى `/[locale]/kitchen`.
+   - تقييد صلاحيات دور المطبخ في تغيير حالات الطلب في `src/app/api/orders/[id]/status/route.ts` ليكون محصوراً فقط في `PREPARING` و `READY`.
+2. **واجهة برمجة المطبخ وتطهير البيانات الحساسة (`src/app/api/kitchen/orders/route.ts`):**
+   - إنشاء مسار `GET /api/kitchen/orders` محمي بالصلاحيات `requireApiRole("OWNER", "MANAGER", "KITCHEN")`.
+   - دالة `listKitchenOrders` في `src/services/orders.ts` تستثني من استعلام الـ SQL المباشر كافة الحقول المالية وأرقام الهواتف والعناوين، وترجع طلبات `CONFIRMED` و `PREPARING` مع دعم خيار جلب الطلبات الجاهزة مؤخراً `READY` خلال آخر ساعتين.
+   - اختبارات وحدة صارمة في `tests/helpers/kitchen-orders.test.ts` تتحقق بنسبة 100% من عدم وجود أي تسريب مالي أو رقم هاتف وتثبت قواعد انتقال الصلاحيات.
+3. **محرك التنبيه الصوتي المستقل (`src/lib/audioAlert.ts`):**
+   - محرك توليد نغمات صوتية ثنائية عبر Web Audio API (`playOrderChime`) بترددات 587.33Hz (D5) ثم 880Hz (A5) دون الحاجة لأي ملفات صوتية خارجية.
+   - دعم فك حظر تشغيل الصوت في المتصفح `initAudioUnlock` وحفظ حالة كتم الصوت `isAudioMuted` / `setAudioMuted` محلياً.
+4. **شاشة المطبخ التفاعلية (`src/components/kitchen/kitchen-screen.tsx`):**
+   - شريط علوي غني يتضمن ساعة رقمية لحظية (`HH:MM:SS`)، زر تبديل كتم الصوت، زر ملء الشاشة الكاملة (HTML5 Fullscreen)، وفلاتر سريعة للبراندات.
+   - لوحة كانبان تحضير مقسمة إلى عمودين: "في الانتظار" (Queue / CONFIRMED) و "قيد التحضير" (PREPARING) بالإضافة إلى تبويب للطلبات المجهزة مؤخراً (Recently Ready).
+   - بطاقات طلبات مخصصة للشيف بأرقام عريضة جداً `#1042`، وكميات بارزة `2x`، وصناديق تحذير لملاحظات الزبائن.
+   - أزرار لمس عملاقة بارتفاع `>= 56px` ("بدء التحضير" و "جاهز للتسليم").
+   - عداد زمني لحظي يحسب مدة التحضير بالثواني مع تدرج لوني دقيق (عادي < 10 دقائق، تحذيري 10-15 دقيقة، وميض أحمر ناقوس خطر >= 15 دقيقة).
+   - تحديث دوري ذكي كل 10 ثوانٍ يكتشف وصول أي طلب جديد ويطلق نغمة التنبيه تلقائياً.
+5. **شاشة المخدم والتكامل مع إدارة المستخدمين والهيدر:**
+   - إنشاء صفحة المخدم `src/app/[locale]/kitchen/page.tsx` المحمية بـ `requirePageUser(["KITCHEN", "OWNER", "MANAGER"])`.
+   - إضافة رابط وصول سريع لشاشة المطبخ في `dashboard-header.tsx` للمالك والمدير.
+   - إضافة خيار إنشاء مستخدم بدور `KITCHEN` في نافذة المستخدمين `user-dialog.tsx` وجدول المستخدمين `users-client.tsx` مع تمكين المدير من إدارة حسابات المطبخ بجانب الكاشير.
+   - تناظر ترجمة كامل وشامل بين `src/messages/ar.json` و `src/messages/en.json`.
+6. **دليل العمليات والتوثيق:**
+   - تحديث القسم 3 في `docs/OPERATIONS_MANUAL.md` بدليل تشغيل شاشة المطبخ KDS وقواعد السرية والبيئة اللمسية.
+**الملفات المتأثرة:** `prisma/schema.prisma`, `src/types/enums.ts`, `src/lib/auth.ts`, `src/lib/audioAlert.ts`, `src/services/orders.ts`, `src/services/users.ts`, `src/app/api/kitchen/orders/route.ts`, `src/app/api/orders/[id]/status/route.ts`, `src/app/[locale]/kitchen/page.tsx`, `src/components/kitchen/kitchen-screen.tsx`, `src/components/layout/dashboard-header.tsx`, `src/components/users/user-dialog.tsx`, `src/components/users/users-client.tsx`, `src/components/audit/audit-diff-dialog.tsx`, `src/components/audit/audit-table.tsx`, `src/messages/ar.json`, `src/messages/en.json`, `docs/OPERATIONS_MANUAL.md`, `tests/helpers/kitchen-orders.test.ts`, `PROJECT_LOG.md`
+
 ## [2026-09-19] إطلاق المرحلة 2B: محرك الطباعة الحرارية المزدوج وإرسال الفواتير بالواتساب بضغطة واحدة (Phase 2B: Dual Thermal Printing & WhatsApp 1-Click Dispatch)
 **النوع:** Feature, POS Architecture & Kitchen Ergonomics
 **الدافع والمشكلة:**

@@ -58,8 +58,14 @@ export async function requireRole(...allowed: Role[]): Promise<SessionUser> {
 }
 
 /** للصفحات — بيعمل redirect للـ login بدل exception */
-export async function requirePageUser(): Promise<SessionUser> {
+export async function requirePageUser(allowed?: Role[]): Promise<SessionUser> {
   const user = await getSessionUser();
   if (!user) redirect("/login");
+  if (allowed && allowed.length > 0 && !allowed.includes(user.role)) {
+    if (user.role === "KITCHEN") {
+      redirect("/kitchen");
+    }
+    redirect("/");
+  }
   return user;
 }

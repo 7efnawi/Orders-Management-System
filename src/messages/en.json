@@ -54,7 +54,8 @@
   },  "roles": {
     "OWNER": "Owner",
     "MANAGER": "Manager",
-    "CASHIER": "Cashier"
+    "CASHIER": "Cashier",
+    "KITCHEN": "Kitchen"
   },
   "theme": {
     "title": "Theme",
@@ -67,6 +68,7 @@
     "orders": "Orders",
     "customers": "Customers",
     "menu": "Menu",
+    "kitchen": "Kitchen Display",
     "delivery": "Delivery",
     "expenses": "Expenses",
     "closing": "Daily Closing",
@@ -1305,5 +1307,41 @@
       "soundAlerts": "Kitchen Screen Audio Alerts (KDS Chime)",
       "soundAlertsDesc": "Play automatic chime notification when new orders arrive in the kitchen"
     }
+  },
+  "kitchen": {
+    "title": "Kitchen Display System (KDS)",
+    "subtitle": "Real-time kitchen preparation queue & order tracking",
+    "soundAlert": "Audio Alert",
+    "soundOn": "Sound On",
+    "soundOff": "Sound Muted",
+    "fullscreen": "Fullscreen",
+    "exitFullscreen": "Exit Fullscreen",
+    "allBrands": "All Brands",
+    "confirmedColumn": "Queue / Waiting",
+    "preparingColumn": "Preparing",
+    "readyColumn": "Ready for Pickup",
+    "noOrders": "No orders in this stage",
+    "startPrep": "Start Prep",
+    "markReady": "Mark Ready",
+    "updating": "Updating…",
+    "itemsCount": "{count} items",
+    "elapsed": "Elapsed:",
+    "notes": "Chef Notes:",
+    "items": "Items",
+    "qty": "Qty",
+    "item": "Item",
+    "autoRefresh": "Auto-refreshing every 10s",
+    "waitingCount": "{count} waiting",
+    "preparingCount": "{count} preparing",
+    "readyCount": "{count} ready",
+    "totalActive": "{count} active",
+    "orderNumber": "Order #{num}",
+    "readyTab": "Recently Ready",
+    "activeTab": "Live Prep Screen",
+    "completedAt": "Completed at {time}",
+    "soundEnabledNotice": "Click anywhere to enable audio chimes",
+    "backToDashboard": "Dashboard",
+    "refresh": "Refresh",
+    "lastUpdated": "Last updated: {time}"
   }
 }

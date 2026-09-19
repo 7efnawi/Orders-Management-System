@@ -9,7 +9,7 @@
 ## Table of Contents
 1. [Introduction & Operational Environment](#1-introduction--operational-environment)
 2. [Cashier Runbook (High-Speed POS)](#2-cashier-runbook-high-speed-pos)
-3. [Kitchen Expeditor & Line Chef Runbook (Kanban Board)](#3-kitchen-expeditor--line-chef-runbook-kanban-board)
+3. [Kitchen Display System (KDS) & Line Chef Runbook](#3-kitchen-display-system-kds--line-chef-runbook)
 4. [Shift Manager Runbook (Shift Operations & Approvals)](#4-shift-manager-runbook-shift-operations--approvals)
 5. [Business Owner & Finance Runbook (Audit & Closing)](#5-business-owner--finance-runbook-audit--closing)
 6. [Incident Management Protocols](#6-incident-management-protocols)
@@ -109,33 +109,50 @@ To ensure rapid customer notification and digital receipt delivery without SMS o
 
 ---
 
-## 3. Kitchen Expeditor & Line Chef Runbook (Kanban Board)
+## 3. Kitchen Display System (KDS) & Line Chef Runbook
 
-### The Kitchen Kanban Board synchronizes line preparation across all brands.
+### High-Speed Kitchen Kanban & Dedicated Chef Role (`Role.KITCHEN`)
+
+The system features an isolated, touch-first **Kitchen Display System (KDS)** operating at `/[locale]/kitchen`. Designed specifically for line chefs and sushi rollers working in hot, steamy kitchen environments with wet or gloved hands:
 
 ```mermaid
 graph LR
-    K["Kitchen Kanban Columns"] --> C1["1. CONFIRMED<br/>Order verified, queued for prep"]
-    K --> C2["2. PREPARING<br/>Chef rolling sushi, timer ticking"]
-    K --> C3["3. READY<br/>Boxed & bagged, awaiting courier"]
+    K["KDS Operational Flow"] --> C1["1. QUEUE (CONFIRMED)<br/>Incoming tickets awaiting prep"]
+    C1 -- "Tap 'بدء التحضير' (>=56px button)" --> C2["2. PREPARING<br/>Live stopwatch, color-tiered SLA"]
+    C2 -- "Tap 'جاهز للتسليم' (>=56px button)" --> C3["3. READY<br/>Staged on pickup shelf for courier"]
 ```
 
-### Expeditor Procedures:
+### Core Kitchen Security & Ergonomic Invariants:
 
-1. **Ticket Ingestion:**
-   - Orders appear in the **CONFIRMED** column immediately upon cashier submission, triggering an audible alert.
+1. **Dedicated Kitchen Role (`Role.KITCHEN`):**
+   - Line kitchen staff log in with specialized kitchen credentials.
+   - **Isolated Surface:** Users with `Role.KITCHEN` are immediately routed to `/kitchen`. Access to financial reports, customer directories, cash shift controls, and system settings is strictly blocked at both the middleware, layout, and API layers.
+2. **Zero Financial Disclosure:**
+   - The kitchen screen strictly omits all prices, line subtotals, delivery fees, customer discounts, payment methods, and invoice totals to maintain total commercial confidentiality on the prep line.
+3. **Customer Privacy Protection:**
+   - Line chefs view only the customer's first/display name. Customer phone numbers and complete street addresses are strictly hidden to prevent privacy violations.
+4. **Chef Touch Ergonomics (Touch-First Surface):**
+   - **Oversized Typography:** Order numbers feature large `#1042` badges with high-contrast font (`text-3xl font-black font-mono`).
+   - **Large-Format Touch Targets:** All action buttons have a minimum height of `>= 56px` (`h-14`) for rapid, effortless tapping on mounted touchscreens or splash-proof tablets.
+   - **Chef Modifier Banners:** Special customer notes (e.g. "بدون مايونيز / حساسية سمسم") appear in prominent high-visibility warning banners (`bg-amber-500/10 text-amber-300 border-amber-500/40`).
+
+### Expeditor & Line Chef Procedures:
+
+1. **Digital Ticket Ingestion & Web Audio Synthesizer Chime:**
+   - Newly submitted orders appear in the **"في الانتظار" (Queue / CONFIRMED)** column within 10 seconds via background polling.
+   - **Synthesized Audio Bell:** An audible, pleasant two-tone restaurant chime (`D5` 587Hz ➔ `A5` 880Hz) plays automatically via the browser's native Web Audio API without requiring any external MP3 files. Mute preferences are toggled via the speaker button and saved locally.
 2. **Commencing Preparation:**
-   - When the chef begins cutting fish and rolling sushi, advance order to **PREPARING**.
-   - **Live Preparation Timer:** An automated timer activates, displaying minutes and seconds elapsed since preparation commenced.
-3. **Pulsing Overdue Alerts:**
-   - **Normal / Green (0 – 10 minutes):** Preparation within target SLA.
-   - **Warning / Amber (10 – 15 minutes):** Nearing maximum SLA; expedite finishing rolls.
-   - **Critical / Red Pulsing (> 15 minutes):** **Overdue Order Alert**; kitchen supervisor intervenes immediately.
-4. **Packaging & Quality Check:**
-   - Verify roll count, pickled ginger, wasabi, and chopsticks against the digital ticket.
-   - Box and seal order, advance status to **READY**. The preparation timer halts and records final kitchen lead time.
-5. **Courier Handover:**
-   - When the driver arrives, verify order number on receipt, assign driver if unassigned, and transition to **OUT_FOR_DELIVERY**.
+   - The line cook taps the oversized **"بدء التحضير" (Start Prep)** button.
+   - The ticket shifts instantly into the **"قيد التحضير" (PREPARING)** column, stamping the `preparingAt` timestamp and initiating the live stopwatch.
+3. **Pulsing Color-Tiered Preparation Timers:**
+   - **Normal / Slate-Green (< 10 minutes):** Preparation is proceeding smoothly within standard preparation SLA.
+   - **Warning / Amber (10 – 15 minutes):** Nearing peak preparation threshold; cooks prioritize rolling and cutting.
+   - **Overdue / Red Pulsing (>= 15 minutes):** **Critical Delay Alert**; the card border pulses with a red glowing ring (`animate-pulse ring-2 ring-red-500`) and a flame indicator to prompt immediate expediting.
+4. **Packaging & Order Handover:**
+   - Once all sushi rolls, sides, wasabi, and ginger are boxed and sealed, the chef taps **"جاهز للتسليم" (Mark Ready)**.
+   - The ticket completes kitchen preparation and shifts to the staging shelf. Completed orders can be referenced anytime in the **"الطلبات الجاهزة مؤخراً" (Recently Ready)** tab.
+5. **Driver Handover:**
+   - The front-of-house cashier or expeditor matches the physical bag ticket with the incoming driver and advances the order to **OUT_FOR_DELIVERY**.
 
 ---
 

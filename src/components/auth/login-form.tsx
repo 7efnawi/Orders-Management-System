@@ -44,7 +44,12 @@ export function LoginForm() {
         setError(code);
         return;
       }
-      router.push("/");
+      const data = (await res.json().catch(() => null)) as { role?: string } | null;
+      if (data?.role === "KITCHEN") {
+        router.push("/kitchen");
+      } else {
+        router.push("/");
+      }
       router.refresh();
     } catch {
       setError("NETWORK");

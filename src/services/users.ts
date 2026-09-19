@@ -119,8 +119,8 @@ export async function createUser(
     throw new UserError("INVALID_INPUT");
   }
 
-  // المدير لا يمكنه إنشاء سوى كاشير
-  if (actorRole === "MANAGER" && role !== "CASHIER") {
+  // المدير يمكنه إنشاء حسابات الكاشير والمطبخ فقط
+  if (actorRole === "MANAGER" && role !== "CASHIER" && role !== "KITCHEN") {
     throw new UserError("FORBIDDEN");
   }
 
@@ -268,12 +268,12 @@ export async function updateUser(
     throw new UserError("USER_NOT_FOUND");
   }
 
-  // المدير لا يمكنه تعديل سوى حسابات الكاشير ولا يمكنه ترقيتهم
+  // المدير لا يمكنه تعديل سوى حسابات الكاشير والمطبخ ولا يمكنه ترقيتهم
   if (actorRole === "MANAGER") {
-    if (existing.role !== "CASHIER") {
+    if (existing.role !== "CASHIER" && existing.role !== "KITCHEN") {
       throw new UserError("FORBIDDEN");
     }
-    if (data.role && data.role !== "CASHIER") {
+    if (data.role && data.role !== "CASHIER" && data.role !== "KITCHEN") {
       throw new UserError("FORBIDDEN");
     }
   }

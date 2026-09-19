@@ -77,6 +77,10 @@ const ROLE_STYLES: Record<Role, { badgeClass: string; avatarClass: string }> = {
     badgeClass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
     avatarClass: "bg-gradient-to-br from-emerald-500/20 to-emerald-600/30 text-emerald-700 dark:text-emerald-300 border-emerald-500/40",
   },
+  KITCHEN: {
+    badgeClass: "bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30",
+    avatarClass: "bg-gradient-to-br from-orange-500/20 to-orange-600/30 text-orange-700 dark:text-orange-300 border-orange-500/40",
+  },
 };
 
 export function AuditTable({

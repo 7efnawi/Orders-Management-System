@@ -54,7 +54,8 @@
   },  "roles": {
     "OWNER": "مالك",
     "MANAGER": "مدير",
-    "CASHIER": "كاشير"
+    "CASHIER": "كاشير",
+    "KITCHEN": "مطبخ"
   },
   "theme": {
     "title": "المظهر",
@@ -67,6 +68,7 @@
     "orders": "الأوردرات",
     "customers": "العملاء",
     "menu": "المنيو",
+    "kitchen": "شاشة المطبخ",
     "delivery": "التوصيل",
     "expenses": "المصاريف",
     "closing": "إغلاق اليوم",
@@ -1305,5 +1307,41 @@
       "soundAlerts": "أصوات التنبيه لشاشة المطبخ (KDS Sound Chime)",
       "soundAlertsDesc": "تشغيل جرس تنبيه صوتي تلقائي عند وصول أي طلب جديد للمطبخ"
     }
+  },
+  "kitchen": {
+    "title": "شاشة المطبخ KDS",
+    "subtitle": "نظام عرض وإدارة طلبات التحضير الفورية",
+    "soundAlert": "التنبيه الصوتي",
+    "soundOn": "الصوت مفعّل",
+    "soundOff": "الصوت صامت",
+    "fullscreen": "ملء الشاشة",
+    "exitFullscreen": "إلغاء ملء الشاشة",
+    "allBrands": "كل البراندات",
+    "confirmedColumn": "في الانتظار",
+    "preparingColumn": "قيد التحضير",
+    "readyColumn": "جاهز للتسليم",
+    "noOrders": "لا توجد طلبات في هذه المرحلة",
+    "startPrep": "بدء التحضير",
+    "markReady": "جاهز للتسليم",
+    "updating": "جارٍ التحديث…",
+    "itemsCount": "{count} أصناف",
+    "elapsed": "المدة:",
+    "notes": "ملاحظات الشيف:",
+    "items": "الأصناف",
+    "qty": "الكمية",
+    "item": "الصنف",
+    "autoRefresh": "تحديث تلقائي كل 10 ثوانٍ",
+    "waitingCount": "{count} في الانتظار",
+    "preparingCount": "{count} قيد التحضير",
+    "readyCount": "{count} جاهز",
+    "totalActive": "{count} طلب نشط",
+    "orderNumber": "طلب #{num}",
+    "readyTab": "الطلبات الجاهزة مؤخراً",
+    "activeTab": "شاشة التحضير الحية",
+    "completedAt": "اكتمل في {time}",
+    "soundEnabledNotice": "انقر في أي مكان لتفعيل أصوات التنبيه",
+    "backToDashboard": "لوحة التحكم",
+    "refresh": "تحديث",
+    "lastUpdated": "آخر تحديث: {time}"
   }
 }

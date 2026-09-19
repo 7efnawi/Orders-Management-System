@@ -169,7 +169,8 @@ export function UsersClient({ currentUser, initialUsers }: UsersClientProps) {
     const owners = usersList.filter((u) => u.role === Role.OWNER).length;
     const managers = usersList.filter((u) => u.role === Role.MANAGER).length;
     const cashiers = usersList.filter((u) => u.role === Role.CASHIER).length;
-    return { total, active, owners, managers, cashiers };
+    const kitchens = usersList.filter((u) => u.role === Role.KITCHEN).length;
+    return { total, active, owners, managers, cashiers, kitchens };
   }, [usersList]);
 
   // Filtered users
@@ -219,6 +220,13 @@ export function UsersClient({ currentUser, initialUsers }: UsersClientProps) {
       dotClass: "bg-emerald-500",
       avatarClass:
         "bg-gradient-to-br from-emerald-500/20 to-emerald-600/30 text-emerald-700 dark:text-emerald-300 border-emerald-500/40",
+    },
+    KITCHEN: {
+      badgeClass:
+        "bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30",
+      dotClass: "bg-orange-500",
+      avatarClass:
+        "bg-gradient-to-br from-orange-500/20 to-orange-600/30 text-orange-700 dark:text-orange-300 border-orange-500/40",
     },
   };
 
@@ -400,6 +408,17 @@ export function UsersClient({ currentUser, initialUsers }: UsersClientProps) {
             >
               {tRoles(Role.CASHIER)}
             </button>
+            <button
+              onClick={() => setSelectedRole(Role.KITCHEN)}
+              className={cn(
+                "px-2.5 py-1 text-xs font-medium rounded-md transition-all cursor-pointer",
+                selectedRole === Role.KITCHEN
+                  ? "bg-orange-500/20 text-orange-700 dark:text-orange-400 shadow-2xs font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {tRoles(Role.KITCHEN)}
+            </button>
           </div>
 
           {/* Status Filters */}
@@ -470,11 +489,13 @@ export function UsersClient({ currentUser, initialUsers }: UsersClientProps) {
                   const canEdit =
                     isSelf ||
                     currentUser.role === Role.OWNER ||
-                    (currentUser.role === Role.MANAGER && user.role === Role.CASHIER);
+                    (currentUser.role === Role.MANAGER &&
+                      (user.role === Role.CASHIER || user.role === Role.KITCHEN));
                   const canDelete =
                     !isSelf &&
                     (currentUser.role === Role.OWNER ||
-                      (currentUser.role === Role.MANAGER && user.role === Role.CASHIER));
+                      (currentUser.role === Role.MANAGER &&
+                        (user.role === Role.CASHIER || user.role === Role.KITCHEN)));
                   const roleStyle = roleStyles[user.role] || roleStyles.CASHIER;
 
                   const initials = user.name

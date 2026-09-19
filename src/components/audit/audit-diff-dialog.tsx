@@ -76,6 +76,9 @@ const ROLE_STYLES: Record<Role, { badgeClass: string }> = {
   CASHIER: {
     badgeClass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
   },
+  KITCHEN: {
+    badgeClass: "bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30",
+  },
 };
 
 export function AuditDiffDialog({ open, onOpenChange, log }: AuditDiffDialogProps) {

@@ -23,6 +23,7 @@ import {
   User as UserIcon,
   Contact,
   Settings as SettingsIcon,
+  ChefHat,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -147,6 +148,13 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
       isActive: pathname === "/menu" || pathname.startsWith("/menu"),
     },
     {
+      href: "/kitchen",
+      label: tNav("kitchen"),
+      icon: ChefHat,
+      roles: ["OWNER", "MANAGER"] as Role[],
+      isActive: pathname === "/kitchen" || pathname.startsWith("/kitchen"),
+    },
+    {
       href: "/delivery",
       label: tNav("delivery"),
       icon: Truck,
@@ -256,6 +264,13 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
       dotClass: "bg-emerald-500",
       avatarClass:
         "bg-gradient-to-br from-emerald-500/20 to-emerald-600/30 text-emerald-700 dark:text-emerald-300 border-emerald-500/40",
+    },
+    KITCHEN: {
+      badgeClass:
+        "bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30",
+      dotClass: "bg-orange-500",
+      avatarClass:
+        "bg-gradient-to-br from-orange-500/20 to-orange-600/30 text-orange-700 dark:text-orange-300 border-orange-500/40",
     },
   };
 

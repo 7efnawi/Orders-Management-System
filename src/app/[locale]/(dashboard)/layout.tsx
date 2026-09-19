@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { Toaster } from "@/components/ui/sonner";
 import { DashboardHeader } from "@/components/layout/dashboard-header";
@@ -14,6 +15,11 @@ export default async function DashboardLayout({
   setRequestLocale(locale);
 
   const user = await requirePageUser();
+
+  // مستخدم المطبخ مقيّد فقط بشاشة المطبخ (KDS) لمنع الاطلاع على لوحات التحكم والماليات
+  if (user.role === "KITCHEN") {
+    redirect(`/${locale}/kitchen`);
+  }
 
   return (
     <>
