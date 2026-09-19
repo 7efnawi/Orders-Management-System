@@ -1317,6 +1317,7 @@
     "fullscreen": "Fullscreen",
     "exitFullscreen": "Exit Fullscreen",
     "allBrands": "All Brands",
+    "allColumns": "Show All",
     "confirmedColumn": "Queue / Waiting",
     "preparingColumn": "Preparing",
     "readyColumn": "Ready for Pickup",

@@ -84,6 +84,7 @@ export function KitchenScreen({ initialBrands, user }: KitchenScreenProps) {
   const [refreshing, setRefreshing] = React.useState(false);
   const [selectedBrandId, setSelectedBrandId] = React.useState<string>("ALL");
   const [viewMode, setViewMode] = React.useState<"active" | "ready">("active");
+  const [mobileColumn, setMobileColumn] = React.useState<"ALL" | "CONFIRMED" | "PREPARING">("ALL");
   const [audioMuted, setMutedState] = React.useState(false);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const [currentTime, setCurrentTime] = React.useState<string>("");
@@ -266,9 +267,9 @@ export function KitchenScreen({ initialBrands, user }: KitchenScreenProps) {
   const totalActive = confirmedOrders.length + preparingOrders.length;
 
   return (
-    <div className="flex h-screen w-full flex-col overflow-hidden bg-slate-950 text-slate-100 select-none">
+    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-slate-950 text-slate-100">
       {/* ── Top Bar / Header ── */}
-      <header className="flex h-20 shrink-0 items-center justify-between border-b border-slate-800 bg-slate-900/90 px-4 sm:px-6 backdrop-blur-md">
+      <header className="flex h-20 shrink-0 items-center justify-between border-b border-slate-800 bg-slate-900/90 px-4 sm:px-6 backdrop-blur-md select-none">
         {/* Left / Start: Title & Live Clock */}
         <div className="flex items-center gap-4">
           <div className="flex size-12 items-center justify-center rounded-xl bg-orange-500/20 text-orange-400 border border-orange-500/40 shadow-inner">
@@ -428,7 +429,7 @@ export function KitchenScreen({ initialBrands, user }: KitchenScreenProps) {
       </header>
 
       {/* ── Main Prep Surface ── */}
-      <main className="flex-1 overflow-x-auto overflow-y-hidden p-4 sm:p-6 bg-slate-950">
+      <main className="flex-1 min-h-0 overflow-y-auto md:overflow-hidden p-3 sm:p-4 md:p-6 bg-slate-950 flex flex-col">
         {loading ? (
           <div className="flex h-full w-full items-center justify-center flex-col gap-3">
             <ChefHat className="size-12 animate-pulse text-orange-500" />
@@ -436,8 +437,8 @@ export function KitchenScreen({ initialBrands, user }: KitchenScreenProps) {
           </div>
         ) : viewMode === "ready" ? (
           /* Ready Orders View */
-          <div className="h-full flex flex-col">
-            <div className="mb-4 flex items-center justify-between">
+          <div className="flex-1 min-h-0 flex flex-col">
+            <div className="mb-4 flex items-center justify-between shrink-0 select-none">
               <h2 className="text-lg font-bold text-emerald-400 flex items-center gap-2">
                 <CheckCircle2 className="size-5" />
                 {t("readyTab")} ({readyOrders.length})
@@ -448,7 +449,7 @@ export function KitchenScreen({ initialBrands, user }: KitchenScreenProps) {
                 <p className="text-base font-semibold">{t("noOrders")}</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 overflow-y-auto pb-8">
+              <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 overflow-y-auto overscroll-contain touch-pan-y pb-8 pr-2 rtl:pr-0 rtl:pl-2 [scrollbar-width:thin] [scrollbar-color:theme(colors.slate.700)_transparent] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-700 hover:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-track]:bg-slate-900/40">
                 {readyOrders.map((order) => (
                   <KitchenCard
                     key={order.id}
@@ -463,75 +464,130 @@ export function KitchenScreen({ initialBrands, user }: KitchenScreenProps) {
           </div>
         ) : (
           /* Active Prep Kanban Board (Queue vs Preparing) */
-          <div className="grid h-full grid-cols-1 md:grid-cols-2 gap-6 min-w-[700px]">
-            {/* Column 1: CONFIRMED (في الانتظار) */}
-            <div className="flex h-full flex-col rounded-2xl border border-slate-800/80 bg-slate-900/50 p-4 shadow-xl">
-              {/* Column Header */}
-              <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex size-4 rounded-full bg-amber-500 animate-ping opacity-75" />
-                  <span className="flex size-3 -ml-5.5 rtl:-ml-0 rtl:-mr-5.5 rounded-full bg-amber-500" />
-                  <h2 className="text-lg font-extrabold text-amber-400">
-                    {t("confirmedColumn")}
-                  </h2>
-                </div>
-                <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 text-sm px-3 py-1 font-mono font-bold">
-                  {confirmedOrders.length}
-                </Badge>
-              </div>
-
-              {/* Cards List */}
-              <div className="flex-1 overflow-y-auto space-y-4 pr-1 rtl:pr-0 rtl:pl-1 pb-6">
-                {confirmedOrders.length === 0 ? (
-                  <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-slate-800 text-slate-500">
-                    <p className="text-sm font-semibold">{t("noOrders")}</p>
-                  </div>
-                ) : (
-                  confirmedOrders.map((order) => (
-                    <KitchenCard
-                      key={order.id}
-                      order={order}
-                      isTransitioning={transitioningId === order.id}
-                      onStatusChange={handleStatusTransition}
-                      actionType="startPrep"
-                    />
-                  ))
-                )}
+          <div className="flex-1 min-h-0 flex flex-col">
+            {/* Mobile Column Switcher (< md) */}
+            <div className="flex md:hidden items-center justify-center mb-3 shrink-0 select-none">
+              <div className="grid grid-cols-3 rounded-xl bg-slate-900 p-1 border border-slate-800 w-full gap-1">
+                <button
+                  type="button"
+                  onClick={() => setMobileColumn("ALL")}
+                  className={cn(
+                    "py-2 text-xs font-bold rounded-lg transition-all cursor-pointer text-center",
+                    mobileColumn === "ALL"
+                      ? "bg-slate-800 text-white shadow-xs"
+                      : "text-slate-400 hover:text-slate-200"
+                  )}
+                >
+                  {t("allColumns")} ({totalActive})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileColumn("CONFIRMED")}
+                  className={cn(
+                    "py-2 text-xs font-bold rounded-lg transition-all cursor-pointer text-center",
+                    mobileColumn === "CONFIRMED"
+                      ? "bg-amber-500/25 text-amber-300 border border-amber-500/40 shadow-xs"
+                      : "text-slate-400 hover:text-slate-200"
+                  )}
+                >
+                  {t("confirmedColumn")} ({confirmedOrders.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileColumn("PREPARING")}
+                  className={cn(
+                    "py-2 text-xs font-bold rounded-lg transition-all cursor-pointer text-center",
+                    mobileColumn === "PREPARING"
+                      ? "bg-orange-500/25 text-orange-300 border border-orange-500/40 shadow-xs"
+                      : "text-slate-400 hover:text-slate-200"
+                  )}
+                >
+                  {t("preparingColumn")} ({preparingOrders.length})
+                </button>
               </div>
             </div>
 
-            {/* Column 2: PREPARING (قيد التحضير) */}
-            <div className="flex h-full flex-col rounded-2xl border border-slate-800/80 bg-slate-900/50 p-4 shadow-xl">
-              {/* Column Header */}
-              <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <Flame className="size-5 text-orange-500 animate-pulse" />
-                  <h2 className="text-lg font-extrabold text-orange-400">
-                    {t("preparingColumn")}
-                  </h2>
+            {/* Prep Columns Grid */}
+            <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+              {/* Column 1: CONFIRMED (في الانتظار) */}
+              <div
+                className={cn(
+                  "flex h-full min-h-0 flex-col rounded-2xl border border-slate-800/80 bg-slate-900/50 p-3 sm:p-4 shadow-xl",
+                  mobileColumn !== "ALL" && mobileColumn !== "CONFIRMED" && "hidden md:flex"
+                )}
+              >
+                {/* Column Header */}
+                <div className="mb-3 sm:mb-4 flex items-center justify-between border-b border-slate-800 pb-3 shrink-0 select-none">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex size-4 rounded-full bg-amber-500 animate-ping opacity-75" />
+                    <span className="flex size-3 -ml-5.5 rtl:-ml-0 rtl:-mr-5.5 rounded-full bg-amber-500" />
+                    <h2 className="text-lg font-extrabold text-amber-400">
+                      {t("confirmedColumn")}
+                    </h2>
+                  </div>
+                  <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 text-sm px-3 py-1 font-mono font-bold">
+                    {confirmedOrders.length}
+                  </Badge>
                 </div>
-                <Badge className="bg-orange-500/20 text-orange-300 border-orange-500/40 text-sm px-3 py-1 font-mono font-bold">
-                  {preparingOrders.length}
-                </Badge>
+
+                {/* Cards List */}
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y space-y-4 pr-2 rtl:pr-0 rtl:pl-2 pb-6 [scrollbar-width:thin] [scrollbar-color:theme(colors.slate.700)_transparent] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-700 hover:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-track]:bg-slate-900/40">
+                  {confirmedOrders.length === 0 ? (
+                    <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-slate-800 text-slate-500">
+                      <p className="text-sm font-semibold">{t("noOrders")}</p>
+                    </div>
+                  ) : (
+                    confirmedOrders.map((order) => (
+                      <KitchenCard
+                        key={order.id}
+                        order={order}
+                        isTransitioning={transitioningId === order.id}
+                        onStatusChange={handleStatusTransition}
+                        actionType="startPrep"
+                      />
+                    ))
+                  )}
+                </div>
               </div>
 
-              {/* Cards List */}
-              <div className="flex-1 overflow-y-auto space-y-4 pr-1 rtl:pr-0 rtl:pl-1 pb-6">
-                {preparingOrders.length === 0 ? (
-                  <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-slate-800 text-slate-500">
-                    <p className="text-sm font-semibold">{t("noOrders")}</p>
-                  </div>
-                ) : (
-                  preparingOrders.map((order) => (
-                    <KitchenCard
-                      key={order.id}
-                      order={order}
-                      isTransitioning={transitioningId === order.id}
-                      onStatusChange={handleStatusTransition}
-                      actionType="markReady"
-                    />
-                  ))
+              {/* Column 2: PREPARING (قيد التحضير) */}
+              <div
+                className={cn(
+                  "flex h-full min-h-0 flex-col rounded-2xl border border-slate-800/80 bg-slate-900/50 p-3 sm:p-4 shadow-xl",
+                  mobileColumn !== "ALL" && mobileColumn !== "PREPARING" && "hidden md:flex"
                 )}
+              >
+                {/* Column Header */}
+                <div className="mb-3 sm:mb-4 flex items-center justify-between border-b border-slate-800 pb-3 shrink-0 select-none">
+                  <div className="flex items-center gap-2.5">
+                    <Flame className="size-5 text-orange-500 animate-pulse" />
+                    <h2 className="text-lg font-extrabold text-orange-400">
+                      {t("preparingColumn")}
+                    </h2>
+                  </div>
+                  <Badge className="bg-orange-500/20 text-orange-300 border-orange-500/40 text-sm px-3 py-1 font-mono font-bold">
+                    {preparingOrders.length}
+                  </Badge>
+                </div>
+
+                {/* Cards List */}
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y space-y-4 pr-2 rtl:pr-0 rtl:pl-2 pb-6 [scrollbar-width:thin] [scrollbar-color:theme(colors.slate.700)_transparent] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-700 hover:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-track]:bg-slate-900/40">
+                  {preparingOrders.length === 0 ? (
+                    <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-slate-800 text-slate-500">
+                      <p className="text-sm font-semibold">{t("noOrders")}</p>
+                    </div>
+                  ) : (
+                    preparingOrders.map((order) => (
+                      <KitchenCard
+                        key={order.id}
+                        order={order}
+                        isTransitioning={transitioningId === order.id}
+                        onStatusChange={handleStatusTransition}
+                        actionType="markReady"
+                      />
+                    ))
+                  )}
+                </div>
               </div>
             </div>
           </div>
