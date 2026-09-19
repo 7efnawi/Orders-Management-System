@@ -825,6 +825,65 @@ export async function runTier3Tests(): Promise<TestRunner> {
     assert.ok(filterBarCode.includes("isExporting"), "reports-filter-bar must accept isExporting prop");
   });
 
+  await runner.test("C7.33: Navbar filled operational layout with unclipped overflow dropdown and dual hover/click triggers", async () => {
+    const fs = await import("fs");
+    const ar = JSON.parse(fs.readFileSync("src/messages/ar.json", "utf-8"));
+    const en = JSON.parse(fs.readFileSync("src/messages/en.json", "utf-8"));
+
+    // 1. Translations must exist symmetrically
+    assert.strictEqual(ar.nav?.more, "المزيد", "ar.nav.more must be 'المزيد'");
+    assert.strictEqual(en.nav?.more, "More", "en.nav.more must be 'More'");
+
+    const headerCode = fs.readFileSync("src/components/layout/dashboard-header.tsx", "utf-8");
+
+    // 2. Filled operational bar: All 8 operational items must be in primary desktop nav items
+    const operationalHrefs = [
+      "/orders",
+      "/customers",
+      "/menu",
+      "/kitchen",
+      "/delivery",
+      "/expenses",
+      "/closing",
+      "/reports",
+    ];
+    for (const href of operationalHrefs) {
+      assert.ok(
+        headerCode.includes(`href: "${href}"`),
+        `Primary bar must include operational route: ${href}`
+      );
+    }
+
+    // 3. Overflow dropdown must house administrative / extra governance items
+    const overflowHrefs = ["/audit", "/users", "/settings"];
+    for (const href of overflowHrefs) {
+      assert.ok(
+        headerCode.includes(`href: "${href}"`),
+        `Overflow dropdown must include governance route: ${href}`
+      );
+    }
+
+    // 4. Defensive UI: More dropdown must NOT be inside <nav> scroll container (unclipped architecture)
+    const navOpenTag = headerCode.indexOf("<nav");
+    const navCloseTag = headerCode.indexOf("</nav>");
+    assert.ok(navOpenTag !== -1 && navCloseTag !== -1, "Nav element must exist");
+    
+    const moreMenuRefIndex = headerCode.indexOf("ref={moreMenuRef}");
+    assert.ok(moreMenuRefIndex !== -1, "moreMenuRef must exist");
+    assert.ok(
+      moreMenuRefIndex > navCloseTag,
+      "moreMenuRef must be placed OUTSIDE <nav> to prevent overflow clipping by overflow-x-auto"
+    );
+
+    // 5. Dual trigger support: Hover & Click
+    assert.ok(headerCode.includes("handleMouseEnterMore"), "Must have hover enter handler");
+    assert.ok(headerCode.includes("handleMouseLeaveMore"), "Must have hover leave handler");
+    assert.ok(headerCode.includes("handleToggleMore"), "Must have click toggle handler");
+
+    // 6. Active state propagation
+    assert.ok(headerCode.includes("isMoreActive"), "Must compute isMoreActive");
+  });
+
   return runner;
 }
 

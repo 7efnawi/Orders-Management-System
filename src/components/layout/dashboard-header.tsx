@@ -157,7 +157,7 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
 
   const isHomeActive = pathname === "/" || pathname === "";
 
-  // Primary operational desktop navigation items (visible directly in header)
+  // Primary operational desktop navigation items (fills the bar with full operational suite)
   const primaryDesktopNavItems = [
     {
       href: "/orders",
@@ -196,17 +196,12 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
       roles: ["OWNER", "MANAGER"] as Role[],
       isActive: pathname === "/delivery" || pathname.startsWith("/delivery"),
     },
-  ];
-
-  // Overflow desktop navigation items (housed under "المزيد ▾" dropdown)
-  const overflowDesktopNavItems = [
     {
       href: "/expenses",
       label: tNav("expenses"),
       icon: Wallet,
       roles: ["OWNER", "MANAGER", "CASHIER"] as Role[],
       isActive: pathname === "/expenses" || pathname.startsWith("/expenses"),
-      group: "operations",
     },
     {
       href: "/closing",
@@ -214,7 +209,6 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
       icon: History,
       roles: ["OWNER", "MANAGER", "CASHIER"] as Role[],
       isActive: pathname === "/closing" || pathname.startsWith("/closing"),
-      group: "operations",
     },
     {
       href: "/reports",
@@ -222,8 +216,11 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
       icon: BarChart3,
       roles: ["OWNER", "MANAGER"] as Role[],
       isActive: pathname === "/reports" || pathname.startsWith("/reports"),
-      group: "operations",
     },
+  ];
+
+  // Overflow desktop navigation items (administrative & extra governance items in dropdown)
+  const overflowDesktopNavItems = [
     {
       href: "/audit",
       label: tNav("audit"),
@@ -396,102 +393,102 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
                   </Link>
                 );
               })}
-
-              {/* Overflow items dropdown ("المزيد ▾" / More) with dual hover & click triggers */}
-              {allowedOverflowNavItems.length > 0 && (
-                <div
-                  className="relative inline-block text-start shrink-0"
-                  ref={moreMenuRef}
-                  onMouseEnter={handleMouseEnterMore}
-                  onMouseLeave={handleMouseLeaveMore}
-                >
-                  <button
-                    type="button"
-                    className={cn(
-                      "flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1 rounded-lg text-xs xl:text-[13px] font-medium transition-all duration-150 h-8 xl:h-8.5 whitespace-nowrap shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
-                      isMoreActive
-                        ? "bg-primary text-primary-foreground font-semibold shadow-xs shadow-primary/20"
-                        : moreMenuOpen
-                        ? "bg-muted text-foreground"
-                        : "text-muted-foreground hover:text-foreground hover:bg-muted/80"
-                    )}
-                    onClick={handleToggleMore}
-                    aria-expanded={moreMenuOpen}
-                    aria-haspopup="true"
-                    aria-label={tNav("more")}
-                  >
-                    <MoreHorizontal
-                      className={cn(
-                        "size-3.5 xl:size-4 shrink-0",
-                        isMoreActive
-                          ? "text-primary-foreground"
-                          : "text-muted-foreground"
-                      )}
-                    />
-                    <span>{tNav("more")}</span>
-                    <ChevronDown
-                      className={cn(
-                        "size-3 transition-transform duration-200 shrink-0",
-                        isMoreActive
-                          ? "text-primary-foreground"
-                          : "text-muted-foreground",
-                        moreMenuOpen && "rotate-180"
-                      )}
-                    />
-                  </button>
-
-                  {moreMenuOpen && (
-                    <div
-                      role="menu"
-                      aria-orientation="vertical"
-                      className="absolute start-0 mt-1.5 min-w-[200px] z-50 rounded-xl border border-border bg-popover/95 backdrop-blur-md p-1.5 shadow-xl ring-1 ring-black/5 animate-in fade-in-0 zoom-in-95 duration-150 text-popover-foreground"
-                      onMouseEnter={handleMouseEnterMore}
-                      onMouseLeave={handleMouseLeaveMore}
-                    >
-                      {allowedOverflowNavItems.map((item, index) => {
-                        const Icon = item.icon;
-                        const isFirstAdmin =
-                          item.group === "admin" &&
-                          index > 0 &&
-                          allowedOverflowNavItems[index - 1]?.group === "operations";
-
-                        return (
-                          <React.Fragment key={item.href}>
-                            {isFirstAdmin && (
-                              <div className="my-1 border-t border-border/50" />
-                            )}
-                            <Link
-                              href={item.href}
-                              role="menuitem"
-                              className={cn(
-                                "flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer",
-                                item.isActive
-                                  ? "bg-primary/10 text-primary font-semibold"
-                                  : "text-foreground hover:bg-muted"
-                              )}
-                              onClick={() => setMoreMenuOpen(false)}
-                            >
-                              <Icon
-                                className={cn(
-                                  "size-3.5 shrink-0",
-                                  item.isActive
-                                    ? "text-primary"
-                                    : "text-muted-foreground"
-                                )}
-                              />
-                              <span className="flex-1">{item.label}</span>
-                              {item.isActive && (
-                                <span className="size-1.5 rounded-full bg-primary shrink-0" />
-                              )}
-                            </Link>
-                          </React.Fragment>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
             </nav>
+
+            {/* Overflow items dropdown ("المزيد ▾" / More) placed OUTSIDE <nav> to avoid clipping */}
+            {allowedOverflowNavItems.length > 0 && (
+              <div
+                className="hidden lg:inline-block relative text-start shrink-0"
+                ref={moreMenuRef}
+                onMouseEnter={handleMouseEnterMore}
+                onMouseLeave={handleMouseLeaveMore}
+              >
+                <button
+                  type="button"
+                  className={cn(
+                    "flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1 rounded-lg text-xs xl:text-[13px] font-medium transition-all duration-150 h-8 xl:h-8.5 whitespace-nowrap shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
+                    isMoreActive
+                      ? "bg-primary text-primary-foreground font-semibold shadow-xs shadow-primary/20"
+                      : moreMenuOpen
+                      ? "bg-muted text-foreground"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/80"
+                  )}
+                  onClick={handleToggleMore}
+                  aria-expanded={moreMenuOpen}
+                  aria-haspopup="true"
+                  aria-label={tNav("more")}
+                >
+                  <MoreHorizontal
+                    className={cn(
+                      "size-3.5 xl:size-4 shrink-0",
+                      isMoreActive
+                        ? "text-primary-foreground"
+                        : "text-muted-foreground"
+                    )}
+                  />
+                  <span>{tNav("more")}</span>
+                  <ChevronDown
+                    className={cn(
+                      "size-3 transition-transform duration-200 shrink-0",
+                      isMoreActive
+                        ? "text-primary-foreground"
+                        : "text-muted-foreground",
+                      moreMenuOpen && "rotate-180"
+                    )}
+                  />
+                </button>
+
+                {moreMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-orientation="vertical"
+                    className="absolute end-0 mt-2 min-w-[210px] z-50 rounded-xl border border-border bg-popover/95 backdrop-blur-md p-1.5 shadow-xl ring-1 ring-black/5 animate-in fade-in-0 zoom-in-95 duration-150 text-popover-foreground"
+                    onMouseEnter={handleMouseEnterMore}
+                    onMouseLeave={handleMouseLeaveMore}
+                  >
+                    {allowedOverflowNavItems.map((item, index) => {
+                      const Icon = item.icon;
+                      const isFirstAdmin =
+                        item.group === "admin" &&
+                        index > 0 &&
+                        allowedOverflowNavItems[index - 1]?.group === "operations";
+
+                      return (
+                        <React.Fragment key={item.href}>
+                          {isFirstAdmin && (
+                            <div className="my-1 border-t border-border/50" />
+                          )}
+                          <Link
+                            href={item.href}
+                            role="menuitem"
+                            className={cn(
+                              "flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer",
+                              item.isActive
+                                ? "bg-primary/10 text-primary font-semibold"
+                                : "text-foreground hover:bg-muted"
+                            )}
+                            onClick={() => setMoreMenuOpen(false)}
+                          >
+                            <Icon
+                              className={cn(
+                                "size-3.5 shrink-0",
+                                item.isActive
+                                  ? "text-primary"
+                                  : "text-muted-foreground"
+                              )}
+                            />
+                            <span className="flex-1">{item.label}</span>
+                            {item.isActive && (
+                              <span className="size-1.5 rounded-full bg-primary shrink-0" />
+                            )}
+                          </Link>
+                        </React.Fragment>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Right Action & User Controls */}
