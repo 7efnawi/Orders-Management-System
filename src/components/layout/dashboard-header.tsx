@@ -24,6 +24,7 @@ import {
   Contact,
   Settings as SettingsIcon,
   ChefHat,
+  MoreHorizontal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -52,12 +53,46 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
 
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [userMenuOpen, setUserMenuOpen] = React.useState(false);
-  const [adminMenuOpen, setAdminMenuOpen] = React.useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = React.useState(false);
   const [loggingOut, setLoggingOut] = React.useState(false);
   const userMenuRef = React.useRef<HTMLDivElement>(null);
-  const adminMenuRef = React.useRef<HTMLDivElement>(null);
+  const moreMenuRef = React.useRef<HTMLDivElement>(null);
+  const hoverTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
 
-  // Close user menu and admin menu on outside click or Escape
+  const handleMouseEnterMore = React.useCallback(() => {
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+      hoverTimeoutRef.current = null;
+    }
+    setMoreMenuOpen(true);
+  }, []);
+
+  const handleMouseLeaveMore = React.useCallback(() => {
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+    }
+    hoverTimeoutRef.current = setTimeout(() => {
+      setMoreMenuOpen(false);
+    }, 180);
+  }, []);
+
+  const handleToggleMore = React.useCallback(() => {
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+      hoverTimeoutRef.current = null;
+    }
+    setMoreMenuOpen((prev) => !prev);
+  }, []);
+
+  React.useEffect(() => {
+    return () => {
+      if (hoverTimeoutRef.current) {
+        clearTimeout(hoverTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  // Close user menu and more menu on outside click or Escape
   React.useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
@@ -67,20 +102,20 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
         setUserMenuOpen(false);
       }
       if (
-        adminMenuRef.current &&
-        !adminMenuRef.current.contains(event.target as Node)
+        moreMenuRef.current &&
+        !moreMenuRef.current.contains(event.target as Node)
       ) {
-        setAdminMenuOpen(false);
+        setMoreMenuOpen(false);
       }
     }
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setUserMenuOpen(false);
-        setAdminMenuOpen(false);
+        setMoreMenuOpen(false);
         setMobileMenuOpen(false);
       }
     }
-    if (userMenuOpen || adminMenuOpen) {
+    if (userMenuOpen || moreMenuOpen) {
       document.addEventListener("mousedown", handleClickOutside);
     }
     window.addEventListener("keydown", onKeyDown);
@@ -88,12 +123,12 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
       document.removeEventListener("mousedown", handleClickOutside);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [userMenuOpen, adminMenuOpen]);
+  }, [userMenuOpen, moreMenuOpen]);
 
   // Close open dropdowns on route change
   React.useEffect(() => {
     setUserMenuOpen(false);
-    setAdminMenuOpen(false);
+    setMoreMenuOpen(false);
     setMobileMenuOpen(false);
   }, [pathname]);
 
@@ -122,8 +157,8 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
 
   const isHomeActive = pathname === "/" || pathname === "";
 
-  // Core operational desktop navigation items
-  const coreDesktopNavItems = [
+  // Primary operational desktop navigation items (visible directly in header)
+  const primaryDesktopNavItems = [
     {
       href: "/orders",
       label: tNav("orders"),
@@ -161,12 +196,17 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
       roles: ["OWNER", "MANAGER"] as Role[],
       isActive: pathname === "/delivery" || pathname.startsWith("/delivery"),
     },
+  ];
+
+  // Overflow desktop navigation items (housed under "المزيد ▾" dropdown)
+  const overflowDesktopNavItems = [
     {
       href: "/expenses",
       label: tNav("expenses"),
       icon: Wallet,
       roles: ["OWNER", "MANAGER", "CASHIER"] as Role[],
       isActive: pathname === "/expenses" || pathname.startsWith("/expenses"),
+      group: "operations",
     },
     {
       href: "/closing",
@@ -174,6 +214,7 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
       icon: History,
       roles: ["OWNER", "MANAGER", "CASHIER"] as Role[],
       isActive: pathname === "/closing" || pathname.startsWith("/closing"),
+      group: "operations",
     },
     {
       href: "/reports",
@@ -181,17 +222,15 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
       icon: BarChart3,
       roles: ["OWNER", "MANAGER"] as Role[],
       isActive: pathname === "/reports" || pathname.startsWith("/reports"),
+      group: "operations",
     },
-  ];
-
-  // Administrative / Governance desktop navigation items
-  const adminDesktopNavItems = [
     {
       href: "/audit",
       label: tNav("audit"),
       icon: ShieldCheck,
       roles: ["OWNER"] as Role[],
       isActive: pathname === "/audit" || pathname.startsWith("/audit"),
+      group: "admin",
     },
     {
       href: "/users",
@@ -199,6 +238,7 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
       icon: Users,
       roles: ["OWNER", "MANAGER"] as Role[],
       isActive: pathname === "/users" || pathname.startsWith("/users"),
+      group: "admin",
     },
     {
       href: "/settings",
@@ -206,20 +246,21 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
       icon: SettingsIcon,
       roles: ["OWNER", "MANAGER"] as Role[],
       isActive: pathname === "/settings" || pathname.startsWith("/settings"),
+      group: "admin",
     },
   ];
 
-  const allowedCoreNavItems = coreDesktopNavItems.filter((item) =>
+  const allowedPrimaryNavItems = primaryDesktopNavItems.filter((item) =>
     item.roles.includes(user.role)
   );
 
-  const allowedAdminNavItems = adminDesktopNavItems.filter((item) =>
+  const allowedOverflowNavItems = overflowDesktopNavItems.filter((item) =>
     item.roles.includes(user.role)
   );
 
   const allowedDesktopNavItems = [
-    ...allowedCoreNavItems,
-    ...allowedAdminNavItems,
+    ...allowedPrimaryNavItems,
+    ...allowedOverflowNavItems,
   ];
 
   // Navigation items for mobile slide-over drawer (includes explicit Home link at top)
@@ -238,7 +279,7 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
     item.roles.includes(user.role)
   );
 
-  const isAdminActive = allowedAdminNavItems.some((item) => item.isActive);
+  const isMoreActive = allowedOverflowNavItems.some((item) => item.isActive);
 
   const roleStyles: Record<
     Role,
@@ -329,8 +370,8 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
               className="hidden lg:flex items-center min-w-0 overflow-x-auto no-scrollbar scroll-smooth gap-0.5 xl:gap-1 ps-2 xl:ps-3 border-s border-border/60 py-0.5"
               aria-label={tNav("dashboard")}
             >
-              {/* Operational items */}
-              {allowedCoreNavItems.map((item) => {
+              {/* Primary operational items */}
+              {allowedPrimaryNavItems.map((item) => {
                 const Icon = item.icon;
                 return (
                   <Link
@@ -356,55 +397,70 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
                 );
               })}
 
-              {/* Administrative items: on lg:max-xl collapsed into «الإدارة ▾» dropdown; on xl:flex shown as individual tabs */}
-              {allowedAdminNavItems.length > 0 && (
-                <>
-                  {/* Dropdown for compact desktop viewports (lg:max-xl) */}
-                  <div
-                    className="relative inline-block text-start xl:hidden shrink-0"
-                    ref={adminMenuRef}
+              {/* Overflow items dropdown ("المزيد ▾" / More) with dual hover & click triggers */}
+              {allowedOverflowNavItems.length > 0 && (
+                <div
+                  className="relative inline-block text-start shrink-0"
+                  ref={moreMenuRef}
+                  onMouseEnter={handleMouseEnterMore}
+                  onMouseLeave={handleMouseLeaveMore}
+                >
+                  <button
+                    type="button"
+                    className={cn(
+                      "flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1 rounded-lg text-xs xl:text-[13px] font-medium transition-all duration-150 h-8 xl:h-8.5 whitespace-nowrap shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
+                      isMoreActive
+                        ? "bg-primary text-primary-foreground font-semibold shadow-xs shadow-primary/20"
+                        : moreMenuOpen
+                        ? "bg-muted text-foreground"
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted/80"
+                    )}
+                    onClick={handleToggleMore}
+                    aria-expanded={moreMenuOpen}
+                    aria-haspopup="true"
+                    aria-label={tNav("more")}
                   >
-                    <button
-                      type="button"
+                    <MoreHorizontal
                       className={cn(
-                        "flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium transition-all duration-150 h-8 whitespace-nowrap shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
-                        isAdminActive
-                          ? "bg-primary text-primary-foreground font-semibold shadow-xs shadow-primary/20"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted/80"
+                        "size-3.5 xl:size-4 shrink-0",
+                        isMoreActive
+                          ? "text-primary-foreground"
+                          : "text-muted-foreground"
                       )}
-                      onClick={() => setAdminMenuOpen((prev) => !prev)}
-                      aria-expanded={adminMenuOpen}
-                      aria-haspopup="true"
-                      aria-label={tNav("management")}
-                    >
-                      <ShieldCheck
-                        className={cn(
-                          "size-3.5 shrink-0",
-                          isAdminActive
-                            ? "text-primary-foreground"
-                            : "text-muted-foreground"
-                        )}
-                      />
-                      <span>{tNav("management")}</span>
-                      <ChevronDown
-                        className={cn(
-                          "size-3 transition-transform duration-150 shrink-0",
-                          adminMenuOpen && "rotate-180"
-                        )}
-                      />
-                    </button>
+                    />
+                    <span>{tNav("more")}</span>
+                    <ChevronDown
+                      className={cn(
+                        "size-3 transition-transform duration-200 shrink-0",
+                        isMoreActive
+                          ? "text-primary-foreground"
+                          : "text-muted-foreground",
+                        moreMenuOpen && "rotate-180"
+                      )}
+                    />
+                  </button>
 
-                    {adminMenuOpen && (
-                      <div
-                        role="menu"
-                        aria-orientation="vertical"
-                        className="absolute start-0 mt-1.5 w-44 z-50 rounded-xl border border-border bg-popover/95 backdrop-blur-md p-1.5 shadow-xl ring-1 ring-black/5 animate-in fade-in-0 zoom-in-95 duration-150 text-popover-foreground"
-                      >
-                        {allowedAdminNavItems.map((item) => {
-                          const Icon = item.icon;
-                          return (
+                  {moreMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-orientation="vertical"
+                      className="absolute start-0 mt-1.5 min-w-[200px] z-50 rounded-xl border border-border bg-popover/95 backdrop-blur-md p-1.5 shadow-xl ring-1 ring-black/5 animate-in fade-in-0 zoom-in-95 duration-150 text-popover-foreground"
+                      onMouseEnter={handleMouseEnterMore}
+                      onMouseLeave={handleMouseLeaveMore}
+                    >
+                      {allowedOverflowNavItems.map((item, index) => {
+                        const Icon = item.icon;
+                        const isFirstAdmin =
+                          item.group === "admin" &&
+                          index > 0 &&
+                          allowedOverflowNavItems[index - 1]?.group === "operations";
+
+                        return (
+                          <React.Fragment key={item.href}>
+                            {isFirstAdmin && (
+                              <div className="my-1 border-t border-border/50" />
+                            )}
                             <Link
-                              key={item.href}
                               href={item.href}
                               role="menuitem"
                               className={cn(
@@ -413,44 +469,27 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
                                   ? "bg-primary/10 text-primary font-semibold"
                                   : "text-foreground hover:bg-muted"
                               )}
-                              onClick={() => setAdminMenuOpen(false)}
+                              onClick={() => setMoreMenuOpen(false)}
                             >
-                              <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-                              <span>{item.label}</span>
+                              <Icon
+                                className={cn(
+                                  "size-3.5 shrink-0",
+                                  item.isActive
+                                    ? "text-primary"
+                                    : "text-muted-foreground"
+                                )}
+                              />
+                              <span className="flex-1">{item.label}</span>
+                              {item.isActive && (
+                                <span className="size-1.5 rounded-full bg-primary shrink-0" />
+                              )}
                             </Link>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Individual tabs for wide desktop viewports (xl:flex) */}
-                  {allowedAdminNavItems.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className={cn(
-                          "hidden xl:flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1 rounded-lg text-xs xl:text-[13px] font-medium transition-all duration-150 h-8 xl:h-8.5 whitespace-nowrap shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                          item.isActive
-                            ? "bg-primary text-primary-foreground font-semibold shadow-xs shadow-primary/20"
-                            : "text-muted-foreground hover:text-foreground hover:bg-muted/80"
-                        )}
-                      >
-                        <Icon
-                          className={cn(
-                            "size-3.5 xl:size-4 shrink-0",
-                            item.isActive
-                              ? "text-primary-foreground"
-                              : "text-muted-foreground"
-                          )}
-                        />
-                        <span>{item.label}</span>
-                      </Link>
-                    );
-                  })}
-                </>
+                          </React.Fragment>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               )}
             </nav>
           </div>
