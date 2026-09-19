@@ -189,7 +189,17 @@
       "thankYouEn": "Thank you for dining with us! 🍣",
       "togglePreview": "معاينة الإيصال",
       "backToCart": "الرجوع للسلة",
-      "viewThermalReceipt": "عرض الإيصال الحراري"
+      "viewThermalReceipt": "عرض الإيصال الحراري",
+      "printCustomerReceipt": "طباعة فاتورة العميل",
+      "printKitchenTicket": "طباعة بون المطبخ (KOT)",
+      "customerMode": "فاتورة العميل",
+      "kitchenMode": "بون المطبخ (KOT)",
+      "sendWhatsApp": "واتساب",
+      "whatsappSent": "تم فتح محادثة واتساب بنجاح!",
+      "noPhoneForWhatsApp": "لا يوجد رقم هاتف مسجل للعميل",
+      "kitchenTicketTitle": "بون تحضير المطبخ (KOT)",
+      "orderNotesTitle": "ملاحظات وتعديلات الشيف",
+      "takeawayNotice": "استلام من المطعم (Takeaway / Pickup)"
     },
     "loyalty": {
       "newGuest": "ضيف جديد 🆕",

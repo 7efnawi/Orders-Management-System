@@ -189,7 +189,17 @@
       "thankYouEn": "Thank you for dining with us! 🍣",
       "togglePreview": "Receipt Preview",
       "backToCart": "Back to Cart",
-      "viewThermalReceipt": "View Thermal Receipt"
+      "viewThermalReceipt": "View Thermal Receipt",
+      "printCustomerReceipt": "Print Customer Receipt",
+      "printKitchenTicket": "Print Kitchen Ticket (KOT)",
+      "customerMode": "Customer Receipt",
+      "kitchenMode": "Kitchen Ticket (KOT)",
+      "sendWhatsApp": "WhatsApp",
+      "whatsappSent": "WhatsApp chat opened successfully!",
+      "noPhoneForWhatsApp": "No customer phone available for WhatsApp",
+      "kitchenTicketTitle": "Kitchen Order Ticket (KOT)",
+      "orderNotesTitle": "Chef & Prep Instructions",
+      "takeawayNotice": "Takeaway / Counter Pickup"
     },
     "loyalty": {
       "newGuest": "New Guest 🆕",

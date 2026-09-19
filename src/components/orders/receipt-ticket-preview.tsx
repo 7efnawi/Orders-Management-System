@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Copy, Printer, Check, Receipt, Banknote, CreditCard, Globe, Sparkles } from "lucide-react";
+import { Copy, Printer, Check, Receipt, Banknote, CreditCard, Globe, Sparkles, ChefHat, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { getBrandToken, getPlatformToken, getLoyaltyTier } from "@/lib/visualTokens";
@@ -10,6 +10,7 @@ import { PlatformBadge } from "@/components/ui/platform-badge";
 import { LoyaltyTierBadge } from "@/components/ui/loyalty-badge";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { generateWhatsAppOrderUrl } from "@/lib/whatsapp";
 
 export interface ReceiptItem {
   productId?: string;
@@ -58,7 +59,7 @@ export interface ReceiptTicketPreviewProps {
   notes?: string | null;
   className?: string;
   showActions?: boolean;
-  onPrint?: () => void;
+  onPrint?: (mode?: "customer" | "kitchen_kot") => void;
   onCopy?: () => void;
 }
 
@@ -89,6 +90,7 @@ export function ReceiptTicketPreview({
   const t = useTranslations("orders");
   const locale = useLocale();
   const [copied, setCopied] = React.useState(false);
+  const [ticketMode, setTicketMode] = React.useState<"customer" | "kitchen_kot">("customer");
 
   const [activeSettings, setActiveSettings] = React.useState<StoreReceiptSettings | null>(
     storeSettings ?? null
@@ -130,7 +132,7 @@ export function ReceiptTicketPreview({
     return d.toISOString().replace("T", " ").substring(0, 16);
   }, [createdAt]);
 
-  // ────────────────────────── Copy Text Receipt ──────────────────────────
+  // ────────────────────────── Copy Text Receipt / KOT ──────────────────────────
   const handleCopyText = React.useCallback(() => {
     if (onCopy) {
       onCopy();
@@ -142,6 +144,53 @@ export function ReceiptTicketPreview({
     const orderNumDisplay = orderNumber || "PREVIEW-POS";
     const cur = activeSettings?.currency || t("currency");
 
+    // Kitchen KOT mode copy
+    if (ticketMode === "kitchen_kot") {
+      const lines: string[] = [];
+      lines.push("========================================");
+      lines.push(`     *** ${t("receipt.kitchenTicketTitle") || "بون تحضير المطبخ (KOT)"} ***`);
+      lines.push(`       ${storeDisplay.toUpperCase()}`);
+      if (brandName) {
+        lines.push(`      ${brandName.toUpperCase()} · ${platformDisplay.toUpperCase()}`);
+      } else {
+        lines.push(`      ${platformDisplay.toUpperCase()}`);
+      }
+      lines.push("========================================");
+      lines.push(`ORDER: #${orderNumDisplay}`);
+      lines.push(`Date:  ${rawDateStr}`);
+      if (cashierName) lines.push(`Cashier: ${cashierName}`);
+      if (customer?.name) lines.push(`Customer: ${customer.name}`);
+      lines.push(`Type:  ${zoneName ? `Delivery (${zoneName})` : (t("receipt.takeawayNotice") || "Takeaway / Counter")}`);
+      lines.push("----------------------------------------");
+      lines.push("ITEMS TO PREPARE:");
+      if (items.length === 0) {
+        lines.push("  (No items)");
+      } else {
+        items.forEach((item) => {
+          lines.push(`  [ ${item.quantity}x ] ${item.name}`);
+        });
+      }
+      lines.push("----------------------------------------");
+      if (notes) {
+        lines.push(`${t("receipt.orderNotesTitle") || "CHEF INSTRUCTIONS"}:`);
+        lines.push(`  ${notes}`);
+        lines.push("----------------------------------------");
+      }
+      lines.push(`Total Items: ${items.reduce((sum, item) => sum + item.quantity, 0)} pcs`);
+      lines.push("========================================");
+
+      const fullText = lines.join("\n");
+      navigator.clipboard.writeText(fullText).then(() => {
+        setCopied(true);
+        toast.success(t("receipt.receiptCopied"));
+        setTimeout(() => setCopied(false), 2000);
+      }).catch(() => {
+        toast.error("Failed to copy receipt");
+      });
+      return;
+    }
+
+    // Customer mode copy
     const lines: string[] = [];
     lines.push("========================================");
     lines.push(`       ${storeDisplay.toUpperCase()}`);
@@ -214,6 +263,8 @@ export function ReceiptTicketPreview({
     });
   }, [
     onCopy,
+    ticketMode,
+    activeSettings,
     brandToken,
     platformToken,
     orderNumber,
@@ -236,18 +287,65 @@ export function ReceiptTicketPreview({
     t,
   ]);
 
-  // ────────────────────────── Print Receipt ──────────────────────────
-  const handlePrint = React.useCallback(() => {
-    if (onPrint) {
-      onPrint();
+  // ────────────────────────── WhatsApp Dispatch ──────────────────────────
+  const handleWhatsApp = React.useCallback(() => {
+    const url = generateWhatsAppOrderUrl(
+      {
+        orderNumber,
+        brandName,
+        platformName,
+        createdAt,
+        customer,
+        items: items.map((i) => ({
+          name: i.name,
+          quantity: i.quantity,
+          price: i.price,
+        })),
+        subtotal,
+        deliveryFee,
+        discount,
+        grandTotal,
+        paymentMethod,
+        notes,
+        currency: activeSettings?.currency || t("currency"),
+      },
+      activeSettings
+    );
+
+    if (!url) {
+      toast.error(t("receipt.noPhoneForWhatsApp"));
       return;
     }
 
-    const printContent = document.getElementById("thermal-pos-ticket-node");
-    if (!printContent) {
-      window.print();
+    window.open(url, "_blank");
+    toast.success(t("receipt.whatsappSent"));
+  }, [
+    orderNumber,
+    brandName,
+    platformName,
+    createdAt,
+    customer,
+    items,
+    subtotal,
+    deliveryFee,
+    discount,
+    grandTotal,
+    paymentMethod,
+    notes,
+    activeSettings,
+    t,
+  ]);
+
+  // ────────────────────────── Print Receipt / KOT ──────────────────────────
+  const handlePrint = React.useCallback((targetMode?: "customer" | "kitchen_kot") => {
+    const modeToPrint = targetMode || ticketMode;
+    if (onPrint) {
+      onPrint(modeToPrint);
       return;
     }
+
+    const isRtl = locale === "ar";
+    const cur = activeSettings?.currency || t("currency");
 
     const printWindow = window.open("", "_blank", "width=420,height=750");
     if (!printWindow) {
@@ -255,9 +353,184 @@ export function ReceiptTicketPreview({
       return;
     }
 
-    const isRtl = locale === "ar";
-    const cur = t("currency");
+    // Specialized Kitchen Order Ticket (KOT) Layout
+    if (modeToPrint === "kitchen_kot") {
+      printWindow.document.write(`
+        <!DOCTYPE html>
+        <html dir="${isRtl ? "rtl" : "ltr"}">
+        <head>
+          <meta charset="utf-8" />
+          <title>KOT - ${orderNumber || "Kitchen"}</title>
+          <style>
+            @page {
+              size: 80mm auto;
+              margin: 0;
+            }
+            * {
+              box-sizing: border-box;
+            }
+            body {
+              font-family: 'Courier New', Courier, monospace, 'Segoe UI', Tahoma, sans-serif;
+              font-size: 13px;
+              line-height: 1.35;
+              margin: 0;
+              padding: 8px 12px;
+              color: #000;
+              background: #fff;
+              width: 80mm;
+              max-width: 80mm;
+            }
+            .header {
+              text-align: center;
+              margin-bottom: 6px;
+            }
+            .kot-badge {
+              display: inline-block;
+              font-size: 13px;
+              font-weight: 900;
+              border: 2px solid #000;
+              padding: 2px 8px;
+              border-radius: 4px;
+              margin-bottom: 4px;
+            }
+            .order-box {
+              font-size: 26px;
+              font-weight: 900;
+              border: 2px solid #000;
+              padding: 4px;
+              margin: 6px 0;
+              text-align: center;
+            }
+            .brand-name {
+              font-size: 15px;
+              font-weight: 800;
+            }
+            .divider-dashed {
+              border-bottom: 2px dashed #000;
+              margin: 6px 0;
+            }
+            .divider-double {
+              border-top: 2px solid #000;
+              border-bottom: 2px solid #000;
+              margin: 8px 0;
+              padding: 4px 0;
+              text-align: center;
+              font-weight: 900;
+              font-size: 13px;
+            }
+            .row {
+              display: flex;
+              justify-content: space-between;
+              align-items: flex-start;
+              margin-bottom: 3px;
+              font-size: 12px;
+            }
+            .item-row {
+              padding: 6px 0;
+              border-bottom: 1px dashed #777;
+            }
+            .item-main {
+              display: flex;
+              align-items: center;
+              gap: 8px;
+            }
+            .qty-tag {
+              font-size: 18px;
+              font-weight: 900;
+              background: #000;
+              color: #fff;
+              padding: 2px 8px;
+              border-radius: 4px;
+              flex-shrink: 0;
+            }
+            .item-title {
+              font-size: 15px;
+              font-weight: 800;
+              line-height: 1.2;
+            }
+            .chef-notes {
+              border: 2px solid #000;
+              padding: 8px;
+              margin: 8px 0;
+              background: #eee;
+            }
+            .footer {
+              text-align: center;
+              margin-top: 10px;
+              font-size: 10px;
+              font-weight: bold;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div class="kot-badge">👨‍🍳 ${t("receipt.kitchenTicketTitle") || "بون تحضير المطبخ (KOT)"}</div>
+            <div class="brand-name">${activeSettings?.storeName || brandToken.name}</div>
+            <div style="font-size:12px; font-weight:bold;">${brandName ? `${brandName} · ` : ""}${platformToken.name}</div>
+            <div class="order-box">#${orderNumber || "PREVIEW"}</div>
+          </div>
 
+          <div class="divider-dashed"></div>
+
+          <div class="row">
+            <span>${t("receipt.dateTime")}:</span>
+            <span style="font-family:monospace; font-weight:bold;">${orderTimeStr}</span>
+          </div>
+          ${cashierName ? `<div class="row"><span>${t("receipt.cashier")}:</span><span>${cashierName}</span></div>` : ""}
+          ${customer?.name ? `<div class="row"><span>${t("customer")}:</span><span style="font-weight:bold;">${customer.name}</span></div>` : ""}
+          <div class="row">
+            <span>${t("detailsModal.deliveryZone")}:</span>
+            <span style="font-weight:bold;">${zoneName ? zoneName : (t("receipt.takeawayNotice") || "استلام من المطعم")}</span>
+          </div>
+
+          <div class="divider-double">
+            الأصناف المطلوبة للتحضير
+          </div>
+
+          <div class="items-list">
+            ${items.length === 0 ? `<div>(No items)</div>` : items.map((i) => `
+              <div class="item-row">
+                <div class="item-main">
+                  <span class="qty-tag">${i.quantity}x</span>
+                  <span class="item-title">${i.name}</span>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+
+          ${notes ? `
+            <div class="chef-notes">
+              <div style="font-weight:900; font-size:12px;">⚠️ ${t("receipt.orderNotesTitle") || "ملاحظات وتعديلات الشيف"}:</div>
+              <div style="font-size:13px; font-weight:bold; margin-top:3px;">${notes}</div>
+            </div>
+          ` : ""}
+
+          <div class="divider-dashed"></div>
+
+          <div style="text-align:center; font-weight:900; font-size:12px; margin: 6px 0;">
+            إجمالي الأصناف: ${items.reduce((sum, item) => sum + item.quantity, 0)} قطعة
+          </div>
+
+          <div class="footer">
+            <div>*** ${activeSettings?.storeName || "ORDER CONTROL SYSTEM"} · KITCHEN PRODUCTION ***</div>
+            <div>${orderTimeStr}</div>
+          </div>
+
+          <script>
+            window.onload = function() {
+              window.focus();
+              window.print();
+              setTimeout(function() { window.close(); }, 500);
+            };
+          </script>
+        </body>
+        </html>
+      `);
+      printWindow.document.close();
+      return;
+    }
+
+    // Customer Receipt Layout
     printWindow.document.write(`
       <!DOCTYPE html>
       <html dir="${isRtl ? "rtl" : "ltr"}">
@@ -453,6 +726,8 @@ export function ReceiptTicketPreview({
     printWindow.document.close();
   }, [
     onPrint,
+    ticketMode,
+    activeSettings,
     locale,
     orderNumber,
     brandToken,
@@ -489,16 +764,53 @@ export function ReceiptTicketPreview({
     <div className={cn("flex flex-col gap-3", className)}>
       {/* ────────────────────────── Toolbar Controls ────────────────────────── */}
       {showActions && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border bg-card/80 p-2.5 shadow-xs backdrop-blur-xs">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Receipt className="size-4 text-primary" />
-            <span>{t("receipt.thermalReceipt")}</span>
-            <Badge variant="secondary" className="font-mono text-[10px] px-1.5 py-0">
-              POS 80mm
-            </Badge>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card/80 p-2.5 shadow-xs backdrop-blur-xs">
+          {/* Mode Switcher Pills */}
+          <div className="flex items-center rounded-lg bg-muted p-0.5 border border-border/50 text-xs">
+            <button
+              type="button"
+              onClick={() => setTicketMode("customer")}
+              className={cn(
+                "flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-all cursor-pointer",
+                ticketMode === "customer"
+                  ? "bg-background text-foreground shadow-xs font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Receipt className="size-3.5 text-primary" />
+              <span>{t("receipt.customerMode")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTicketMode("kitchen_kot")}
+              className={cn(
+                "flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-all cursor-pointer",
+                ticketMode === "kitchen_kot"
+                  ? "bg-background text-foreground shadow-xs font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <ChefHat className="size-3.5 text-amber-500" />
+              <span>{t("receipt.kitchenMode")}</span>
+            </button>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          {/* Action Buttons */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* WhatsApp 1-Click Button */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleWhatsApp}
+              className="h-8 text-xs font-medium gap-1 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 cursor-pointer"
+              title={t("receipt.sendWhatsApp")}
+            >
+              <MessageCircle className="size-3.5" />
+              <span className="hidden sm:inline">{t("receipt.sendWhatsApp")}</span>
+            </Button>
+
+            {/* Copy Text */}
             <Button
               type="button"
               variant="outline"
@@ -511,16 +823,32 @@ export function ReceiptTicketPreview({
               <span className="hidden sm:inline">{t("receipt.copyReceipt")}</span>
             </Button>
 
+            {/* Print Customer Receipt */}
             <Button
               type="button"
-              variant="default"
+              variant={ticketMode === "customer" ? "default" : "outline"}
               size="sm"
-              onClick={handlePrint}
+              onClick={() => handlePrint("customer")}
               className="h-8 text-xs font-medium gap-1 shadow-xs cursor-pointer"
-              title={t("receipt.printReceipt")}
+              title={t("receipt.printCustomerReceipt")}
             >
               <Printer className="size-3.5" />
-              <span>{t("receipt.printReceipt")}</span>
+              <span className="hidden md:inline">{t("receipt.printCustomerReceipt")}</span>
+              <span className="md:hidden">{t("receipt.customerMode")}</span>
+            </Button>
+
+            {/* Print Kitchen KOT */}
+            <Button
+              type="button"
+              variant={ticketMode === "kitchen_kot" ? "default" : "secondary"}
+              size="sm"
+              onClick={() => handlePrint("kitchen_kot")}
+              className="h-8 text-xs font-medium gap-1 border shadow-xs cursor-pointer"
+              title={t("receipt.printKitchenTicket")}
+            >
+              <ChefHat className="size-3.5 text-amber-600 dark:text-amber-400" />
+              <span className="hidden md:inline">{t("receipt.printKitchenTicket")}</span>
+              <span className="md:hidden">KOT</span>
             </Button>
           </div>
         </div>
@@ -539,249 +867,366 @@ export function ReceiptTicketPreview({
           </svg>
         </div>
 
-        <div className="p-4 sm:p-5 text-xs space-y-3">
-          {/* Header & Brand Identity */}
-          <div className="flex flex-col items-center text-center space-y-1">
-            {activeSettings?.logoUrl ? (
-              <img
-                src={activeSettings.logoUrl}
-                alt={activeSettings.storeName || brandToken.name}
-                className="size-10 object-contain rounded-md pb-0.5"
-                onError={(e) => {
-                  (e.target as HTMLElement).style.display = "none";
-                }}
-              />
-            ) : (
-              <div className="flex items-center justify-center size-10 rounded-full bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-300 dark:border-zinc-700 shadow-inner">
-                <span className="text-xl font-black leading-none text-zinc-800 dark:text-zinc-100">
-                  {brandToken.kanji}
-                </span>
+        {ticketMode === "kitchen_kot" ? (
+          /* ───────────── Specialized Kitchen Ticket (KOT) Simulation ───────────── */
+          <div className="p-4 sm:p-5 text-xs space-y-3">
+            {/* Header & KOT Badge */}
+            <div className="flex flex-col items-center text-center space-y-1">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 font-bold text-xs border border-amber-500/30">
+                <ChefHat className="size-4 text-amber-600 dark:text-amber-400" />
+                <span>{t("receipt.kitchenTicketTitle")}</span>
               </div>
-            )}
 
-            <div className="font-extrabold text-sm tracking-wide text-zinc-900 dark:text-zinc-50">
-              {activeSettings?.storeName || brandToken.name}
-            </div>
-
-            {activeSettings?.receiptHeader && (
-              <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-sans italic">
-                {activeSettings.receiptHeader}
+              <div className="font-extrabold text-sm tracking-wide text-zinc-900 dark:text-zinc-50 pt-0.5">
+                {activeSettings?.storeName || brandToken.name}
               </div>
-            )}
 
-            <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-sans font-medium flex items-center gap-1">
-              <Sparkles className="size-2.5 text-amber-500" />
-              <span>{brandName ? `${brandName} · ` : ""}{platformToken.name}</span>
-              <Sparkles className="size-2.5 text-amber-500" />
-            </div>
+              <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-sans font-medium">
+                {brandName ? `${brandName} · ` : ""}{platformToken.name}
+              </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-              <PlatformBadge platformName={platformToken.name} size="sm" variant="subtle" />
-              <span className="font-bold text-[11px] bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-sm border border-zinc-200 dark:border-zinc-700 tabular-nums">
+              <div className="w-full text-center py-2 px-3 rounded-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 font-black text-2xl tracking-wider font-mono shadow-xs my-1">
                 #{orderNumber || "PREVIEW-POS"}
-              </span>
-            </div>
-          </div>
-
-          {/* Perforated Divider */}
-          <div className="border-t border-dashed border-zinc-300 dark:border-zinc-700 my-1" />
-
-          {/* Metadata Rows */}
-          <div className="space-y-1 text-[11px] text-zinc-600 dark:text-zinc-300">
-            <div className="flex justify-between">
-              <span className="text-zinc-500 dark:text-zinc-400">{t("receipt.dateTime")}:</span>
-              <span className="font-mono tabular-nums text-zinc-800 dark:text-zinc-200">{orderTimeStr}</span>
+              </div>
             </div>
 
-            {externalId && (
-              <div className="flex justify-between">
-                <span className="text-zinc-500 dark:text-zinc-400">{t("externalId")}:</span>
-                <span className="font-mono font-semibold text-zinc-800 dark:text-zinc-200">{externalId}</span>
-              </div>
-            )}
+            {/* Perforated Divider */}
+            <div className="border-t border-dashed border-zinc-300 dark:border-zinc-700 my-1" />
 
-            {cashierName && (
+            {/* Metadata Rows */}
+            <div className="space-y-1 text-[11px] text-zinc-600 dark:text-zinc-300">
               <div className="flex justify-between">
-                <span className="text-zinc-500 dark:text-zinc-400">{t("receipt.cashier")}:</span>
-                <span className="text-zinc-800 dark:text-zinc-200">{cashierName}</span>
+                <span className="text-zinc-500 dark:text-zinc-400">{t("receipt.dateTime")}:</span>
+                <span className="font-mono font-bold tabular-nums text-zinc-800 dark:text-zinc-200">{orderTimeStr}</span>
               </div>
-            )}
-          </div>
 
-          {/* Customer & Loyalty Block */}
-          {(customer?.name || customer?.phone) && (
-            <>
-              <div className="border-t border-dashed border-zinc-300 dark:border-zinc-700 my-1" />
-              <div className="space-y-1.5 text-[11px]">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-zinc-800 dark:text-zinc-200">
-                    {customer.name || t("customer")}
-                  </span>
-                  <LoyaltyTierBadge
-                    totalOrders={customer.totalOrders}
-                    size="sm"
-                    showOrderCount={Boolean(customer.totalOrders && customer.totalOrders > 0)}
-                  />
+              {cashierName && (
+                <div className="flex justify-between">
+                  <span className="text-zinc-500 dark:text-zinc-400">{t("receipt.cashier")}:</span>
+                  <span className="text-zinc-800 dark:text-zinc-200">{cashierName}</span>
                 </div>
+              )}
 
-                {customer.phone && (
-                  <div className="flex justify-between text-zinc-600 dark:text-zinc-300">
-                    <span className="text-zinc-500 dark:text-zinc-400">{t("phone")}:</span>
-                    <span className="font-mono tabular-nums font-medium" dir="ltr">
-                      {customer.phone}
-                    </span>
-                  </div>
-                )}
+              {customer?.name && (
+                <div className="flex justify-between">
+                  <span className="text-zinc-500 dark:text-zinc-400">{t("customer")}:</span>
+                  <span className="font-bold text-zinc-900 dark:text-zinc-100">{customer.name}</span>
+                </div>
+              )}
 
-                {customer.address && (
-                  <div className="text-[10px] text-zinc-600 dark:text-zinc-300 bg-zinc-100/70 dark:bg-zinc-800/50 p-1.5 rounded-sm border border-zinc-200/50 dark:border-zinc-700/50 leading-tight">
-                    <span className="font-semibold text-zinc-700 dark:text-zinc-200">{t("customerAddress")}: </span>
-                    {customer.address}
-                  </div>
-                )}
-
-                {(zoneName || driverName) && (
-                  <div className="flex flex-wrap gap-2 text-[10px] text-zinc-500 dark:text-zinc-400 pt-0.5">
-                    {zoneName && (
-                      <span>
-                        <strong className="text-zinc-700 dark:text-zinc-300">{t("deliveryZone")}:</strong> {zoneName}
-                      </span>
-                    )}
-                    {driverName && (
-                      <span>
-                        <strong className="text-zinc-700 dark:text-zinc-300">{t("driver")}:</strong> {driverName}
-                      </span>
-                    )}
-                  </div>
-                )}
+              <div className="flex justify-between">
+                <span className="text-zinc-500 dark:text-zinc-400">{t("detailsModal.deliveryZone")}:</span>
+                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  {zoneName ? zoneName : (t("receipt.takeawayNotice") || "استلام من المطعم")}
+                </span>
               </div>
-            </>
-          )}
-
-          {/* Perforated Divider */}
-          <div className="border-t border-dashed border-zinc-300 dark:border-zinc-700 my-1" />
-
-          {/* Line Items Table */}
-          <div className="space-y-2">
-            <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 border-b border-zinc-200 dark:border-zinc-800 pb-1">
-              <span>{t("receipt.item")}</span>
-              <span>{t("receipt.amount")}</span>
             </div>
 
-            {items.length === 0 ? (
-              <div className="py-4 text-center text-zinc-400 dark:text-zinc-500 italic text-[11px]">
-                {t("receipt.emptyReceiptNotice")}
+            {/* Perforated Divider */}
+            <div className="border-t-2 border-zinc-800 dark:border-zinc-200 my-1.5" />
+
+            {/* KOT Items List - Oversized font, zero prices */}
+            <div className="space-y-2">
+              <div className="flex justify-between items-center text-[11px] font-bold text-zinc-700 dark:text-zinc-300 border-b border-zinc-200 dark:border-zinc-800 pb-1">
+                <span>الأصناف المطلوبة</span>
+                <Badge variant="outline" className="text-[10px] font-mono">
+                  {items.reduce((s, i) => s + i.quantity, 0)} قطعة
+                </Badge>
               </div>
-            ) : (
-              <div className="space-y-2">
-                {items.map((item, idx) => {
-                  const lineTotal = item.price * item.quantity;
-                  return (
-                    <div key={`${item.productId || item.name}-${idx}`} className="text-[11px] leading-tight space-y-0.5">
-                      <div className="flex justify-between items-start gap-2">
-                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                          <span className="font-bold text-primary font-mono me-1">{item.quantity}x</span>
-                          {item.name}
-                        </span>
-                        <span className="font-mono tabular-nums font-bold text-zinc-900 dark:text-zinc-100 shrink-0" dir="ltr">
-                          {lineTotal.toFixed(2)} {t("currency")}
-                        </span>
-                      </div>
-                      <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-mono tabular-nums ps-4" dir="ltr">
-                        @ {item.price.toFixed(2)} {t("currency")}
-                      </div>
+
+              {items.length === 0 ? (
+                <div className="py-4 text-center text-zinc-400 dark:text-zinc-500 italic text-[11px]">
+                  {t("receipt.emptyReceiptNotice")}
+                </div>
+              ) : (
+                <div className="space-y-2 pt-1">
+                  {items.map((item, idx) => (
+                    <div
+                      key={`${item.productId || item.name}-${idx}`}
+                      className="flex items-center gap-2.5 p-2 rounded-md bg-zinc-100/70 dark:bg-zinc-800/60 border border-zinc-200/60 dark:border-zinc-700/60"
+                    >
+                      <span className="inline-flex items-center justify-center font-mono font-black text-sm px-2 py-0.5 rounded bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-950 shrink-0 shadow-2xs">
+                        {item.quantity}x
+                      </span>
+                      <span className="font-bold text-xs text-zinc-900 dark:text-zinc-100 leading-snug">
+                        {item.name}
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Perforated Divider */}
-          <div className="border-t border-dashed border-zinc-300 dark:border-zinc-700 my-1" />
-
-          {/* Financial Breakdown */}
-          <div className="space-y-1 text-[11px]">
-            <div className="flex justify-between text-zinc-600 dark:text-zinc-300">
-              <span>{t("subtotal")}</span>
-              <span className="font-mono tabular-nums font-medium" dir="ltr">
-                {subtotal.toFixed(2)} {t("currency")}
-              </span>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {deliveryFee > 0 && (
-              <div className="flex justify-between text-zinc-600 dark:text-zinc-300">
-                <span>{t("deliveryFee")}</span>
-                <span className="font-mono tabular-nums font-medium" dir="ltr">
-                  +{deliveryFee.toFixed(2)} {t("currency")}
-                </span>
-              </div>
-            )}
-
-            {discount > 0 && (
-              <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
-                <span className="truncate">
-                  {t("discount")} {discountReason ? `(${discountReason})` : ""}
-                </span>
-                <span className="font-mono tabular-nums font-semibold shrink-0" dir="ltr">
-                  -{discount.toFixed(2)} {t("currency")}
-                </span>
-              </div>
-            )}
-
-            {/* Double Border Highlight for Grand Total */}
-            <div className="border-y-2 border-zinc-800 dark:border-zinc-200 py-1.5 my-2">
-              <div className="flex items-center justify-between text-sm font-black text-zinc-950 dark:text-zinc-50">
-                <span className="uppercase tracking-wider">{t("total")}</span>
-                <span className="text-base font-extrabold font-mono tabular-nums" dir="ltr">
-                  {grandTotal.toFixed(2)} {t("currency")}
-                </span>
-              </div>
-            </div>
-
-            {/* Payment Method Badge Indicator */}
-            <div className="flex items-center justify-between pt-0.5">
-              <span className="text-zinc-500 dark:text-zinc-400">{t("paymentMethod")}:</span>
-              <div className="flex items-center gap-1.5 font-bold text-xs bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-sm border border-zinc-200 dark:border-zinc-700">
-                {paymentIcon}
-                <span>{t(`paymentMethods.${paymentMethod || "CASH"}`)}</span>
-              </div>
-            </div>
-
+            {/* Chef Notes & Modifications Box */}
             {notes && (
-              <div className="pt-2 text-[10px] text-zinc-500 dark:text-zinc-400 italic bg-zinc-50 dark:bg-zinc-900/80 p-1.5 rounded-sm border border-zinc-200/60 dark:border-zinc-800">
-                <strong className="not-italic text-zinc-700 dark:text-zinc-300">{t("orderNotes")}: </strong>
-                {notes}
+              <div className="rounded-md border-2 border-amber-500/50 bg-amber-500/10 p-2.5 text-xs text-amber-950 dark:text-amber-100 space-y-1">
+                <div className="font-black flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
+                  <ChefHat className="size-3.5" />
+                  <span>{t("receipt.orderNotesTitle")}:</span>
+                </div>
+                <p className="font-semibold text-[11px] leading-snug">{notes}</p>
               </div>
             )}
-          </div>
 
-          {/* Footer & Barcode Simulation */}
-          <div className="pt-2 flex flex-col items-center text-center space-y-1.5 border-t border-dashed border-zinc-300 dark:border-zinc-700">
-            {/* Barcode Lines Simulation */}
-            <div className="h-6 w-48 bg-repeat-x flex items-center justify-center overflow-hidden opacity-80 my-0.5">
-              <div className="w-full h-full flex items-center justify-between gap-[2px]">
-                {Array.from({ length: 32 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className={cn(
-                      "h-full bg-zinc-800 dark:bg-zinc-200",
-                      i % 3 === 0 ? "w-1" : i % 5 === 0 ? "w-1.5" : "w-[1px]"
-                    )}
-                  />
-                ))}
+            {/* Perforated Divider */}
+            <div className="border-t border-dashed border-zinc-300 dark:border-zinc-700 my-1" />
+
+            {/* KOT Footer */}
+            <div className="pt-2 flex flex-col items-center text-center space-y-1">
+              <div className="text-[10px] font-bold tracking-wider text-zinc-700 dark:text-zinc-300">
+                *** DARK KITCHEN PRODUCTION · KOT ***
+              </div>
+              <div className="text-[8px] text-zinc-400 dark:text-zinc-500 font-mono">
+                {activeSettings?.storeName || "ORDER CONTROL SYSTEM"}
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* ───────────── Standard Customer Receipt Simulation ───────────── */
+          <div className="p-4 sm:p-5 text-xs space-y-3">
+            {/* Header & Brand Identity */}
+            <div className="flex flex-col items-center text-center space-y-1">
+              {activeSettings?.logoUrl ? (
+                <img
+                  src={activeSettings.logoUrl}
+                  alt={activeSettings.storeName || brandToken.name}
+                  className="size-10 object-contain rounded-md pb-0.5"
+                  onError={(e) => {
+                    (e.target as HTMLElement).style.display = "none";
+                  }}
+                />
+              ) : (
+                <div className="flex items-center justify-center size-10 rounded-full bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-300 dark:border-zinc-700 shadow-inner">
+                  <span className="text-xl font-black leading-none text-zinc-800 dark:text-zinc-100">
+                    {brandToken.kanji}
+                  </span>
+                </div>
+              )}
+
+              <div className="font-extrabold text-sm tracking-wide text-zinc-900 dark:text-zinc-50">
+                {activeSettings?.storeName || brandToken.name}
+              </div>
+
+              {activeSettings?.receiptHeader && (
+                <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-sans italic">
+                  {activeSettings.receiptHeader}
+                </div>
+              )}
+
+              <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-sans font-medium flex items-center gap-1">
+                <Sparkles className="size-2.5 text-amber-500" />
+                <span>{brandName ? `${brandName} · ` : ""}{platformToken.name}</span>
+                <Sparkles className="size-2.5 text-amber-500" />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                <PlatformBadge platformName={platformToken.name} size="sm" variant="subtle" />
+                <span className="font-bold text-[11px] bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-sm border border-zinc-200 dark:border-zinc-700 tabular-nums">
+                  #{orderNumber || "PREVIEW-POS"}
+                </span>
               </div>
             </div>
 
-            <div className="text-[10px] font-bold tracking-widest text-zinc-700 dark:text-zinc-300">
-              {activeSettings?.receiptFooter || "شكراً لتعاملكم معنا"}
+            {/* Perforated Divider */}
+            <div className="border-t border-dashed border-zinc-300 dark:border-zinc-700 my-1" />
+
+            {/* Metadata Rows */}
+            <div className="space-y-1 text-[11px] text-zinc-600 dark:text-zinc-300">
+              <div className="flex justify-between">
+                <span className="text-zinc-500 dark:text-zinc-400">{t("receipt.dateTime")}:</span>
+                <span className="font-mono tabular-nums text-zinc-800 dark:text-zinc-200">{orderTimeStr}</span>
+              </div>
+
+              {externalId && (
+                <div className="flex justify-between">
+                  <span className="text-zinc-500 dark:text-zinc-400">{t("externalId")}:</span>
+                  <span className="font-mono font-semibold text-zinc-800 dark:text-zinc-200">{externalId}</span>
+                </div>
+              )}
+
+              {cashierName && (
+                <div className="flex justify-between">
+                  <span className="text-zinc-500 dark:text-zinc-400">{t("receipt.cashier")}:</span>
+                  <span className="text-zinc-800 dark:text-zinc-200">{cashierName}</span>
+                </div>
+              )}
             </div>
 
-            <div className="text-[8px] text-zinc-400 dark:text-zinc-500 font-mono">
-              *** {activeSettings?.storeName || "ORDER CONTROL SYSTEM"} · POS TICKET ***
+            {/* Customer & Loyalty Block */}
+            {(customer?.name || customer?.phone) && (
+              <>
+                <div className="border-t border-dashed border-zinc-300 dark:border-zinc-700 my-1" />
+                <div className="space-y-1.5 text-[11px]">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-zinc-800 dark:text-zinc-200">
+                      {customer.name || t("customer")}
+                    </span>
+                    <LoyaltyTierBadge
+                      totalOrders={customer.totalOrders}
+                      size="sm"
+                      showOrderCount={Boolean(customer.totalOrders && customer.totalOrders > 0)}
+                    />
+                  </div>
+
+                  {customer.phone && (
+                    <div className="flex justify-between text-zinc-600 dark:text-zinc-300">
+                      <span className="text-zinc-500 dark:text-zinc-400">{t("phone")}:</span>
+                      <span className="font-mono tabular-nums font-medium" dir="ltr">
+                        {customer.phone}
+                      </span>
+                    </div>
+                  )}
+
+                  {customer.address && (
+                    <div className="text-[10px] text-zinc-600 dark:text-zinc-300 bg-zinc-100/70 dark:bg-zinc-800/50 p-1.5 rounded-sm border border-zinc-200/50 dark:border-zinc-700/50 leading-tight">
+                      <span className="font-semibold text-zinc-700 dark:text-zinc-200">{t("customerAddress")}: </span>
+                      {customer.address}
+                    </div>
+                  )}
+
+                  {(zoneName || driverName) && (
+                    <div className="flex flex-wrap gap-2 text-[10px] text-zinc-500 dark:text-zinc-400 pt-0.5">
+                      {zoneName && (
+                        <span>
+                          <strong className="text-zinc-700 dark:text-zinc-300">{t("deliveryZone")}:</strong> {zoneName}
+                        </span>
+                      )}
+                      {driverName && (
+                        <span>
+                          <strong className="text-zinc-700 dark:text-zinc-300">{t("driver")}:</strong> {driverName}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* Perforated Divider */}
+            <div className="border-t border-dashed border-zinc-300 dark:border-zinc-700 my-1" />
+
+            {/* Line Items Table */}
+            <div className="space-y-2">
+              <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 border-b border-zinc-200 dark:border-zinc-800 pb-1">
+                <span>{t("receipt.item")}</span>
+                <span>{t("receipt.amount")}</span>
+              </div>
+
+              {items.length === 0 ? (
+                <div className="py-4 text-center text-zinc-400 dark:text-zinc-500 italic text-[11px]">
+                  {t("receipt.emptyReceiptNotice")}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {items.map((item, idx) => {
+                    const lineTotal = item.price * item.quantity;
+                    return (
+                      <div key={`${item.productId || item.name}-${idx}`} className="text-[11px] leading-tight space-y-0.5">
+                        <div className="flex justify-between items-start gap-2">
+                          <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                            <span className="font-bold text-primary font-mono me-1">{item.quantity}x</span>
+                            {item.name}
+                          </span>
+                          <span className="font-mono tabular-nums font-bold text-zinc-900 dark:text-zinc-100 shrink-0" dir="ltr">
+                            {lineTotal.toFixed(2)} {t("currency")}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-mono tabular-nums ps-4" dir="ltr">
+                          @ {item.price.toFixed(2)} {t("currency")}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Perforated Divider */}
+            <div className="border-t border-dashed border-zinc-300 dark:border-zinc-700 my-1" />
+
+            {/* Financial Breakdown */}
+            <div className="space-y-1 text-[11px]">
+              <div className="flex justify-between text-zinc-600 dark:text-zinc-300">
+                <span>{t("subtotal")}</span>
+                <span className="font-mono tabular-nums font-medium" dir="ltr">
+                  {subtotal.toFixed(2)} {t("currency")}
+                </span>
+              </div>
+
+              {deliveryFee > 0 && (
+                <div className="flex justify-between text-zinc-600 dark:text-zinc-300">
+                  <span>{t("deliveryFee")}</span>
+                  <span className="font-mono tabular-nums font-medium" dir="ltr">
+                    +{deliveryFee.toFixed(2)} {t("currency")}
+                  </span>
+                </div>
+              )}
+
+              {discount > 0 && (
+                <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-medium">
+                  <span className="truncate">
+                    {t("discount")} {discountReason ? `(${discountReason})` : ""}
+                  </span>
+                  <span className="font-mono tabular-nums font-semibold shrink-0" dir="ltr">
+                    -{discount.toFixed(2)} {t("currency")}
+                  </span>
+                </div>
+              )}
+
+              {/* Double Border Highlight for Grand Total */}
+              <div className="border-y-2 border-zinc-800 dark:border-zinc-200 py-1.5 my-2">
+                <div className="flex items-center justify-between text-sm font-black text-zinc-950 dark:text-zinc-50">
+                  <span className="uppercase tracking-wider">{t("total")}</span>
+                  <span className="text-base font-extrabold font-mono tabular-nums" dir="ltr">
+                    {grandTotal.toFixed(2)} {t("currency")}
+                  </span>
+                </div>
+              </div>
+
+              {/* Payment Method Badge Indicator */}
+              <div className="flex items-center justify-between pt-0.5">
+                <span className="text-zinc-500 dark:text-zinc-400">{t("paymentMethod")}:</span>
+                <div className="flex items-center gap-1.5 font-bold text-xs bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-sm border border-zinc-200 dark:border-zinc-700">
+                  {paymentIcon}
+                  <span>{t(`paymentMethods.${paymentMethod || "CASH"}`)}</span>
+                </div>
+              </div>
+
+              {notes && (
+                <div className="pt-2 text-[10px] text-zinc-500 dark:text-zinc-400 italic bg-zinc-50 dark:bg-zinc-900/80 p-1.5 rounded-sm border border-zinc-200/60 dark:border-zinc-800">
+                  <strong className="not-italic text-zinc-700 dark:text-zinc-300">{t("orderNotes")}: </strong>
+                  {notes}
+                </div>
+              )}
+            </div>
+
+            {/* Footer & Barcode Simulation */}
+            <div className="pt-2 flex flex-col items-center text-center space-y-1.5 border-t border-dashed border-zinc-300 dark:border-zinc-700">
+              {/* Barcode Lines Simulation */}
+              <div className="h-6 w-48 bg-repeat-x flex items-center justify-center overflow-hidden opacity-80 my-0.5">
+                <div className="w-full h-full flex items-center justify-between gap-[2px]">
+                  {Array.from({ length: 32 }).map((_, i) => (
+                    <div
+                      key={i}
+                      className={cn(
+                        "h-full bg-zinc-800 dark:bg-zinc-200",
+                        i % 3 === 0 ? "w-1" : i % 5 === 0 ? "w-1.5" : "w-[1px]"
+                      )}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="text-[10px] font-bold tracking-widest text-zinc-700 dark:text-zinc-300">
+                {activeSettings?.receiptFooter || "شكراً لتعاملكم معنا"}
+              </div>
+
+              <div className="text-[8px] text-zinc-400 dark:text-zinc-500 font-mono">
+                *** {activeSettings?.storeName || "ORDER CONTROL SYSTEM"} · POS TICKET ***
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Jagged Perforated Bottom Edge SVG */}
         <div className="w-full flex overflow-hidden leading-none text-zinc-200 dark:text-zinc-800 -mt-[1px]">

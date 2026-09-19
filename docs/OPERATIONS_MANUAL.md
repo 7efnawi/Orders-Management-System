@@ -91,6 +91,22 @@ This manual establishes standardized daily operational procedures for all dark k
      - `Other` (Requires explanatory text notes)
   3. Order state updates to `CANCELLED` and logs atomically to the Audit Trail.
 
+#### 7. Dual Thermal Printing Protocol (80mm POS Standard)
+The system features a driverless, zero-install thermal printing engine supporting two dedicated 80mm roll formats:
+- **Customer Receipt (`فاتورة العميل`):**
+  - Includes store brand header, tax number (TRN), cashier identity, detailed line items with unit prices and item subtotals, delivery fees, loyalty discounts, final grand total, payment method indicator, barcode, and store footer.
+  - Triggered via **"Print Customer Receipt"** (`طباعة فاتورة العميل`).
+- **Kitchen Order Ticket — KOT (`بون تحضير المطبخ`):**
+  - **Zero Financial Disclosure:** Strictly omits all financial metrics (no prices, no subtotals, no delivery charges, no grand total, no payment method) to preserve commercial confidentiality.
+  - **Chef Ergonomics:** Features high-contrast oversized quantity badges (18-20px bold font, e.g. `2x SALMON ROLL`), prominent preparation instructions / customer modifications highlighted in high-visibility alert boxes, order fulfillment type (Delivery Zone vs Takeaway / Counter Pickup), and a total item count summary.
+  - Triggered via **"Print Kitchen Ticket (KOT)"** (`طباعة بون المطبخ`).
+
+#### 8. 1-Click WhatsApp Customer Dispatch (`wa.me`)
+To ensure rapid customer notification and digital receipt delivery without SMS or third-party messaging subscription costs:
+- **Instant Dispatch:** Cashiers click the green **"WhatsApp"** (`واتساب`) button located directly on POS receipts, order rows, and detail cards.
+- **Smart Phone Normalization:** The system automatically normalizes local Egyptian numbers (`010...`, `011...`, `012...`, `015...` ➔ `201...`) and international numbers into full E.164 standards.
+- **Formatted Arabic Template:** Automatically opens a pre-composed WhatsApp message featuring the store name, order number, brand, line items, item quantities, financial breakdown, delivery address, and customer care hotline.
+
 ---
 
 ## 3. Kitchen Expeditor & Line Chef Runbook (Kanban Board)

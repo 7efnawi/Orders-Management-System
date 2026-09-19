@@ -11,6 +11,7 @@ import {
   Kanban,
   LayoutGrid,
   Loader2,
+  MessageCircle,
   Package,
   Percent,
   Plus,
@@ -49,6 +50,7 @@ import { KitchenKanban } from "./kitchen-kanban";
 import { PrepTimerBadge } from "./prep-timer-badge";
 import { OrderStatus, DiscountStatus, PaymentMethod, Role, CancelReason } from "@/types/enums";
 import { cn } from "@/lib/utils";
+import { generateWhatsAppOrderUrl } from "@/lib/whatsapp";
 
 export interface OrderRowItem {
   id: string;
@@ -351,6 +353,42 @@ export function OrdersTable({
       setAdvancingOrderId(null);
     }
   };
+
+  // WhatsApp 1-Click Dispatch
+  const handleWhatsAppClick = useCallback((order: OrderRowItem) => {
+    const subtotal = Number(order.subtotal) || 0;
+    const discount = Number(order.discount) || 0;
+    const deliveryFee = Number(order.deliveryFee) || 0;
+    const total = Math.max(0, subtotal - discount + deliveryFee);
+
+    const url = generateWhatsAppOrderUrl({
+      orderNumber: order.orderNumber,
+      brandName: order.brand.name,
+      platformName: order.platform.name,
+      createdAt: order.createdAt,
+      customer: order.customer,
+      items: order.items.map((i) => ({
+        name: i.product.name,
+        quantity: i.quantity,
+        price: Number(i.unitPrice),
+      })),
+      subtotal,
+      deliveryFee,
+      discount,
+      grandTotal: total,
+      paymentMethod: order.paymentMethod,
+      notes: order.notes,
+      currency: t("currency"),
+    });
+
+    if (!url) {
+      toast.error(t("receipt.noPhoneForWhatsApp"));
+      return;
+    }
+
+    window.open(url, "_blank");
+    toast.success(t("receipt.whatsappSent"));
+  }, [t]);
 
   // Arbitrary status transition handler (e.g. for drag and drop)
   const handleTransitionToStatus = async (order: OrderRowItem, targetStatus: OrderStatus) => {
@@ -910,6 +948,20 @@ export function OrdersTable({
                             <Eye className="size-3.5" />
                           </Button>
 
+                          {/* WhatsApp 1-Click Action */}
+                          {order.customer?.phone && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleWhatsAppClick(order)}
+                              className="h-7 size-7 p-0 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400 dark:hover:bg-emerald-500/20 cursor-pointer"
+                              title={t("receipt.sendWhatsApp")}
+                            >
+                              <MessageCircle className="size-3.5" />
+                            </Button>
+                          )}
+
                           {/* Cancel Button (if non-terminal) */}
                           {order.status !== OrderStatus.DELIVERED &&
                             order.status !== OrderStatus.CANCELLED && (
@@ -1132,6 +1184,19 @@ export function OrdersTable({
                               <XCircle className="size-3.5" />
                             </Button>
                           )}
+
+                        {order.customer?.phone && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleWhatsAppClick(order)}
+                            className="h-8 text-xs px-2 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 cursor-pointer"
+                            title={t("receipt.sendWhatsApp")}
+                          >
+                            <MessageCircle className="size-3.5" />
+                          </Button>
+                        )}
                       </div>
 
                       {nextConfig && (

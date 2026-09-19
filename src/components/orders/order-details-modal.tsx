@@ -1,19 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Clock,
   CreditCard,
   Loader2,
   MapPin,
+  MessageCircle,
   Package,
   Phone,
+  Printer,
   Receipt,
   Truck,
   User,
   XCircle,
 } from "lucide-react";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -33,8 +36,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AssignDriverDialog } from "@/components/delivery/assign-driver-dialog";
+import { ReceiptTicketPreview } from "@/components/orders/receipt-ticket-preview";
 import { OrderStatus, DiscountStatus, PaymentMethod, CancelReason } from "@/types/enums";
 import { cn } from "@/lib/utils";
+import { generateWhatsAppOrderUrl } from "@/lib/whatsapp";
 
 interface OrderDetailsModalProps {
   orderId: string | null;
@@ -141,10 +146,12 @@ export function OrderDetailsModal({
   onOpenChange,
 }: OrderDetailsModalProps) {
   const t = useTranslations("orders");
+  const locale = useLocale();
   const [order, setOrder] = useState<OrderDetailData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [assignDriverModalOpen, setAssignDriverModalOpen] = useState(false);
+  const [showReceipt, setShowReceipt] = useState(false);
 
   const fetchOrder = async (id: string) => {
     try {
@@ -198,6 +205,7 @@ export function OrderDetailsModal({
       setOrder(null);
       setError(null);
       setLoading(false);
+      setShowReceipt(false);
     } else {
       setLoading(true);
     }
@@ -208,6 +216,40 @@ export function OrderDetailsModal({
   const discount = Number(order?.discount) || 0;
   const deliveryFee = Number(order?.deliveryFee) || 0;
   const total = Math.max(0, subtotal - discount + deliveryFee);
+
+  const handleWhatsAppModalClick = () => {
+    if (!order) return;
+    const url = generateWhatsAppOrderUrl(
+      {
+        orderNumber: order.orderNumber,
+        brandName: order.brand.name,
+        platformName: order.platform.name,
+        createdAt: order.createdAt,
+        customer: order.customer,
+        items: order.items.map((i) => ({
+          name: i.product.name,
+          quantity: i.quantity,
+          price: Number(i.unitPrice),
+        })),
+        subtotal,
+        deliveryFee,
+        discount,
+        grandTotal: total,
+        paymentMethod: order.paymentMethod,
+        notes: order.notes,
+        currency: t("currency"),
+      },
+      null
+    );
+
+    if (!url) {
+      toast.error(t("receipt.noPhoneForWhatsApp"));
+      return;
+    }
+
+    window.open(url, "_blank");
+    toast.success(t("receipt.whatsappSent"));
+  };
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -230,7 +272,7 @@ export function OrderDetailsModal({
             </div>
 
             {order && (
-              <div className="flex items-center gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
                 <BrandBadge brandName={order.brand.name} size="md" />
                 <PlatformBadge platformName={order.platform.name} size="md" />
                 {order.externalId && (
@@ -238,10 +280,74 @@ export function OrderDetailsModal({
                     {order.externalId}
                   </Badge>
                 )}
+
+                {/* WhatsApp Direct Action */}
+                {order.customer?.phone && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleWhatsAppModalClick}
+                    className="h-8 text-xs font-medium gap-1 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 cursor-pointer"
+                    title={t("receipt.sendWhatsApp")}
+                  >
+                    <MessageCircle className="size-3.5" />
+                    <span className="hidden sm:inline">{t("receipt.sendWhatsApp")}</span>
+                  </Button>
+                )}
+
+                {/* Thermal Receipt Preview Toggle */}
+                <Button
+                  type="button"
+                  variant={showReceipt ? "secondary" : "outline"}
+                  size="sm"
+                  onClick={() => setShowReceipt(!showReceipt)}
+                  className="h-8 text-xs font-medium gap-1 cursor-pointer"
+                  title={t("receipt.viewThermalReceipt")}
+                >
+                  <Printer className="size-3.5 text-primary" />
+                  <span>{showReceipt ? (locale === "ar" ? "إخفاء الفاتورة" : "Hide Receipt") : t("receipt.viewThermalReceipt")}</span>
+                </Button>
               </div>
             )}
           </div>
         </DialogHeader>
+
+        {/* Optional Collapsible Thermal Receipt Preview inside modal */}
+        {order && showReceipt && !loading && (
+          <div className="rounded-xl border bg-muted/20 p-2 sm:p-4 my-2">
+            <ReceiptTicketPreview
+              brandName={order.brand.name}
+              platformName={order.platform.name}
+              orderNumber={order.orderNumber}
+              externalId={order.externalId}
+              createdAt={order.createdAt}
+              cashierName={order.cashier?.name || order.cashier?.email}
+              customer={{
+                name: order.customer.name,
+                phone: order.customer.phone,
+                address: order.customer.address,
+                notes: order.customer.notes,
+              }}
+              items={order.items.map((i) => ({
+                productId: i.productId,
+                name: i.product.name,
+                price: Number(i.unitPrice),
+                quantity: i.quantity,
+              }))}
+              subtotal={subtotal}
+              discount={discount}
+              discountReason={order.discountReason}
+              deliveryFee={deliveryFee}
+              zoneName={order.zone?.name}
+              driverName={order.driver?.name}
+              grandTotal={total}
+              paymentMethod={order.paymentMethod}
+              notes={order.notes}
+              showActions={true}
+            />
+          </div>
+        )}
 
         {loading && (
           <div className="flex h-64 flex-col items-center justify-center gap-3 text-muted-foreground">
@@ -268,14 +374,27 @@ export function OrderDetailsModal({
                   <span>{t("detailsModal.customerInfo")}</span>
                 </div>
                 <div className="text-foreground font-medium">{order.customer.name}</div>
-                <div className="flex items-center gap-1 text-xs text-muted-foreground dir-ltr text-start">
-                  <Phone className="size-3 shrink-0" />
-                  <a
-                    href={`tel:${order.customer.phone}`}
-                    className="hover:underline hover:text-primary font-mono"
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <div className="flex items-center gap-1 dir-ltr text-start">
+                    <Phone className="size-3 shrink-0" />
+                    <a
+                      href={`tel:${order.customer.phone}`}
+                      className="hover:underline hover:text-primary font-mono"
+                    >
+                      {order.customer.phone}
+                    </a>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={handleWhatsAppModalClick}
+                    className="h-6 px-1.5 text-[11px] text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400 font-sans cursor-pointer gap-1"
+                    title={t("receipt.sendWhatsApp")}
                   >
-                    {order.customer.phone}
-                  </a>
+                    <MessageCircle className="size-3" />
+                    <span>{t("receipt.sendWhatsApp")}</span>
+                  </Button>
                 </div>
                 {order.customer.address && (
                   <div className="flex items-start gap-1 text-xs text-muted-foreground pt-1">
