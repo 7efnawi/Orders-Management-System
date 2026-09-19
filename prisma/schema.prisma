@@ -315,3 +315,20 @@ model AuditLog {
   @@index([userId])
   @@index([timestamp])
 }
+
+// ─────────────────────── System Settings ───────────────────────
+
+model StoreSettings {
+  id             String   @id @default("default")
+  storeName      String   @default("Order Control System")
+  logoUrl        String?
+  phone          String?
+  address        String?
+  taxNumber      String?
+  receiptHeader  String?
+  receiptFooter  String?  @default("شكراً لتعاملكم معنا")
+  currency       String   @default("ج.م")
+  allowTakeaway  Boolean  @default(true)
+  soundAlerts    Boolean  @default(true)
+  updatedAt      DateTime @updatedAt
+}

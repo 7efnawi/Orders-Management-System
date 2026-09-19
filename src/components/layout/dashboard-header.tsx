@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   User as UserIcon,
   Contact,
+  Settings as SettingsIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -190,6 +191,13 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
       icon: Users,
       roles: ["OWNER", "MANAGER"] as Role[],
       isActive: pathname === "/users" || pathname.startsWith("/users"),
+    },
+    {
+      href: "/settings",
+      label: tNav("settings"),
+      icon: SettingsIcon,
+      roles: ["OWNER", "MANAGER"] as Role[],
+      isActive: pathname === "/settings" || pathname.startsWith("/settings"),
     },
   ];
 

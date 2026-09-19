@@ -73,6 +73,7 @@
     "reports": "التقارير",
     "audit": "سجل المراقبة",
     "users": "المستخدمين",
+    "settings": "إعدادات المتجر",
     "management": "الإدارة",
     "newOrderCTA": "طلب جديد",
     "brandTag": "إدارة الطلبات والتشغيل",
@@ -1247,6 +1248,52 @@
       "problemCancelled": "أوردرات ملغية",
       "problemDelivery": "مشاكل توصيل",
       "problemQuality": "مشاكل جودة"
+    }
+  },
+  "settings": {
+    "title": "إعدادات المتجر والهوية",
+    "subtitle": "تخصيص بيانات المطعم، الفواتير الحرارية، وخيارات التشغيل",
+    "saved": "تم حفظ الإعدادات بنجاح",
+    "saving": "جارٍ الحفظ...",
+    "save": "حفظ الإعدادات",
+    "error": "حدث خطأ أثناء حفظ الإعدادات",
+    "tabs": {
+      "profile": "هوية المتجر",
+      "receipt": "تخصيص الفواتير",
+      "operations": "خيارات التشغيل"
+    },
+    "profile": {
+      "title": "البيانات الأساسية للمتجر",
+      "desc": "تظهر هذه البيانات في ترويسة الفواتير الحرارية وتقارير النظام",
+      "storeName": "اسم المطعم / المنشأة",
+      "storeNamePlaceholder": "مثال: Sushi Flower",
+      "logoUrl": "رابط شعار المطعم (Logo URL)",
+      "logoUrlPlaceholder": "https://... أو /logo.png",
+      "phone": "رقم الهاتف / الخط الساخن",
+      "phonePlaceholder": "010xxxxxxxx",
+      "address": "العنوان الرئيسي",
+      "addressPlaceholder": "العنوان بالتفصيل",
+      "taxNumber": "الرقم الضريبي / السجل التجاري",
+      "taxNumberPlaceholder": "مثال: 123-456-789",
+      "currency": "رمز العملة",
+      "currencyPlaceholder": "ج.م"
+    },
+    "receipt": {
+      "title": "تخصيص الفاتورة الحرارية",
+      "desc": "الرسائل الترحيبية وتذييل البون الحراري للعميل",
+      "receiptHeader": "رسالة ترويسة الفاتورة (Header)",
+      "receiptHeaderPlaceholder": "مثال: أهلاً بكم في مطعمنا",
+      "receiptFooter": "رسالة تذييل الفاتورة (Footer)",
+      "receiptFooterPlaceholder": "مثال: شكراً لتعاملكم معنا — نسعد بخدمتكم دائماً",
+      "livePreview": "معاينة الفاتورة الحرارية (80mm Live Preview)"
+    },
+    "operations": {
+      "title": "خيارات التشغيل والخدمات",
+      "desc": "التحكم في تفعيل الخدمات ونمط عمل النظام",
+      "allowTakeaway": "تفعيل الاستلام من الفرع (Takeaway / Pickup)",
+      "allowTakeawayDesc": "إتاحة خيار استلام الطلب من المطعم بدون مناديب أو رسوم توصيل",
+      "soundAlerts": "أصوات التنبيه لشاشة المطبخ (KDS Sound Chime)",
+      "soundAlertsDesc": "تشغيل جرس تنبيه صوتي تلقائي عند وصول أي طلب جديد للمطبخ"
     }
   }
 }

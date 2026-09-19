@@ -171,6 +171,12 @@ At shift conclusion after the final order is delivered:
 - Export **Operations Master Workbook (`.xlsx`)**: Generates a native, multi-sheet workbook containing daily revenues, platform performance, top-selling sushi rolls, and payment reconciliations.
 - Print **Executive PDF Report**: Produces an A4 print-optimized summary complete with KPI cards and formal signature blocks.
 
+#### 4. Store Branding, Receipt Customization & Operational Modes
+- Access **Store Settings** (`/settings`) to customize turnkey white-label brand parameters:
+  1. **Store Identity:** Update restaurant name, phone/hotline, branch address, tax identification, currency, and brand logo URL.
+  2. **Thermal Receipt Layout:** Enter custom greeting headers and footer gratitude messages. Review the dynamic 80mm live preview card prior to saving.
+  3. **Fulfillment Modes:** Toggle customer takeaway / pickup service and kitchen display audio chime alerts.
+
 ---
 
 ## 6. Incident Management Protocols

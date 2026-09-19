@@ -26,9 +26,21 @@ export interface ReceiptCustomerInfo {
   totalOrders?: number | null;
 }
 
+export interface StoreReceiptSettings {
+  storeName?: string;
+  logoUrl?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  taxNumber?: string | null;
+  receiptHeader?: string | null;
+  receiptFooter?: string | null;
+  currency?: string;
+}
+
 export interface ReceiptTicketPreviewProps {
   brandName?: string | null;
   platformName?: string | null;
+  storeSettings?: StoreReceiptSettings | null;
   externalId?: string | null;
   orderNumber?: string | null;
   createdAt?: Date | string | null;
@@ -53,6 +65,7 @@ export interface ReceiptTicketPreviewProps {
 export function ReceiptTicketPreview({
   brandName,
   platformName,
+  storeSettings,
   externalId,
   orderNumber,
   createdAt,
@@ -76,6 +89,25 @@ export function ReceiptTicketPreview({
   const t = useTranslations("orders");
   const locale = useLocale();
   const [copied, setCopied] = React.useState(false);
+
+  const [activeSettings, setActiveSettings] = React.useState<StoreReceiptSettings | null>(
+    storeSettings ?? null
+  );
+
+  React.useEffect(() => {
+    if (storeSettings) {
+      setActiveSettings(storeSettings);
+      return;
+    }
+    fetch("/api/settings")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.settings) {
+          setActiveSettings(data.settings);
+        }
+      })
+      .catch(() => {});
+  }, [storeSettings]);
 
   const brandToken = getBrandToken(brandName);
   const platformToken = getPlatformToken(platformName);
@@ -105,17 +137,26 @@ export function ReceiptTicketPreview({
       return;
     }
 
-    const brandDisplay = `${brandToken.name} (${brandToken.kanji})`;
+    const storeDisplay = activeSettings?.storeName || brandToken.name;
     const platformDisplay = platformToken.name;
     const orderNumDisplay = orderNumber || "PREVIEW-POS";
-    const cur = t("currency");
+    const cur = activeSettings?.currency || t("currency");
 
     const lines: string[] = [];
     lines.push("========================================");
-    lines.push(`       ${brandDisplay.toUpperCase()}`);
-    lines.push(`      ${platformDisplay.toUpperCase()} ORDER #${orderNumDisplay}`);
+    lines.push(`       ${storeDisplay.toUpperCase()}`);
+    if (activeSettings?.receiptHeader) {
+      lines.push(`      ${activeSettings.receiptHeader}`);
+    }
+    if (brandName) {
+      lines.push(`      ${brandName.toUpperCase()} · ${platformDisplay.toUpperCase()} #${orderNumDisplay}`);
+    } else {
+      lines.push(`      ${platformDisplay.toUpperCase()} ORDER #${orderNumDisplay}`);
+    }
     lines.push("----------------------------------------");
     lines.push(`Date: ${rawDateStr}`);
+    if (activeSettings?.phone) lines.push(`Phone: ${activeSettings.phone}`);
+    if (activeSettings?.taxNumber) lines.push(`TRN: ${activeSettings.taxNumber}`);
     if (cashierName) lines.push(`Cashier: ${cashierName}`);
     if (externalId) lines.push(`Ext ID: ${externalId}`);
     lines.push("----------------------------------------");
@@ -160,8 +201,7 @@ export function ReceiptTicketPreview({
       lines.push(`Notes:         ${notes}`);
     }
     lines.push("========================================");
-    lines.push("      毎度ありがとうございます");
-    lines.push("    Thank you for dining with us! 🍣");
+    lines.push(`      ${activeSettings?.receiptFooter || "Thank you for dining with us!"}`);
     lines.push("========================================");
 
     const fullText = lines.join("\n");
@@ -314,9 +354,12 @@ export function ReceiptTicketPreview({
       </head>
       <body>
         <div class="header">
-          <div class="kanji">${brandToken.kanji}</div>
-          <div class="brand-name">${brandToken.name}</div>
-          <div class="subtitle">SUSHI CLOUD KITCHEN · ${platformToken.name}</div>
+          ${activeSettings?.logoUrl ? `<div style="margin-bottom:4px;"><img src="${activeSettings.logoUrl}" style="max-height:36px; object-fit:contain;" /></div>` : `<div class="kanji">${brandToken.kanji}</div>`}
+          <div class="brand-name">${activeSettings?.storeName || brandToken.name}</div>
+          ${activeSettings?.receiptHeader ? `<div class="subtitle">${activeSettings.receiptHeader}</div>` : ""}
+          <div class="subtitle">${brandName ? `${brandName} · ` : ""}${platformToken.name}</div>
+          ${activeSettings?.phone ? `<div style="font-size:9px; font-family:monospace;">☎ ${activeSettings.phone}</div>` : ""}
+          ${activeSettings?.taxNumber ? `<div style="font-size:9px; font-family:monospace;">TRN: ${activeSettings.taxNumber}</div>` : ""}
           <div class="mono bold" style="margin-top:3px;">#${orderNumber || "PREVIEW"}</div>
         </div>
 
@@ -393,9 +436,8 @@ export function ReceiptTicketPreview({
 
         <div class="footer">
           <div class="barcode"></div>
-          <div>毎度ありがとうございます</div>
-          <div>${t("receipt.thankYouAr")}</div>
-          <div style="font-size:8px; margin-top:2px;">*** ORDER CONTROL SYSTEM ***</div>
+          <div>${activeSettings?.receiptFooter || "شكراً لتعاملكم معنا"}</div>
+          <div style="font-size:8px; margin-top:2px;">*** ${activeSettings?.storeName || "ORDER CONTROL SYSTEM"} ***</div>
         </div>
 
         <script>
@@ -500,19 +542,36 @@ export function ReceiptTicketPreview({
         <div className="p-4 sm:p-5 text-xs space-y-3">
           {/* Header & Brand Identity */}
           <div className="flex flex-col items-center text-center space-y-1">
-            <div className="flex items-center justify-center size-10 rounded-full bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-300 dark:border-zinc-700 shadow-inner">
-              <span className="text-xl font-black leading-none text-zinc-800 dark:text-zinc-100">
-                {brandToken.kanji}
-              </span>
-            </div>
+            {activeSettings?.logoUrl ? (
+              <img
+                src={activeSettings.logoUrl}
+                alt={activeSettings.storeName || brandToken.name}
+                className="size-10 object-contain rounded-md pb-0.5"
+                onError={(e) => {
+                  (e.target as HTMLElement).style.display = "none";
+                }}
+              />
+            ) : (
+              <div className="flex items-center justify-center size-10 rounded-full bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-300 dark:border-zinc-700 shadow-inner">
+                <span className="text-xl font-black leading-none text-zinc-800 dark:text-zinc-100">
+                  {brandToken.kanji}
+                </span>
+              </div>
+            )}
 
             <div className="font-extrabold text-sm tracking-wide text-zinc-900 dark:text-zinc-50">
-              {brandToken.name}
+              {activeSettings?.storeName || brandToken.name}
             </div>
+
+            {activeSettings?.receiptHeader && (
+              <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-sans italic">
+                {activeSettings.receiptHeader}
+              </div>
+            )}
 
             <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-sans font-medium flex items-center gap-1">
               <Sparkles className="size-2.5 text-amber-500" />
-              <span>SUSHI CLOUD KITCHEN LAB</span>
+              <span>{brandName ? `${brandName} · ` : ""}{platformToken.name}</span>
               <Sparkles className="size-2.5 text-amber-500" />
             </div>
 
@@ -715,15 +774,11 @@ export function ReceiptTicketPreview({
             </div>
 
             <div className="text-[10px] font-bold tracking-widest text-zinc-700 dark:text-zinc-300">
-              毎度ありがとうございます
-            </div>
-
-            <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-sans">
-              {t("receipt.thankYouAr")}
+              {activeSettings?.receiptFooter || "شكراً لتعاملكم معنا"}
             </div>
 
             <div className="text-[8px] text-zinc-400 dark:text-zinc-500 font-mono">
-              *** ORDER CONTROL SYSTEM · POS TICKET ***
+              *** {activeSettings?.storeName || "ORDER CONTROL SYSTEM"} · POS TICKET ***
             </div>
           </div>
         </div>

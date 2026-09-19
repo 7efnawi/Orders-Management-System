@@ -17,7 +17,8 @@
 7. [Core Transactional Models (`Order`, `OrderItem`)](#7-core-transactional-models-order-orderitem)
 8. [Financial & Operational Models (`ExpenseType`, `Expense`, `Shift`, `DailyClosing`)](#8-financial--operational-models-expensetype-expense-shift-dailyclosing)
 9. [Security & Compliance Models (`AuditLog`)](#9-security--compliance-models-auditlog)
-10. [Database Indexes & Performance Optimizations](#10-database-indexes--performance-optimizations)
+10. [System & White-Labeling Models (`StoreSettings`)](#10-system--white-labeling-models-storesettings)
+11. [Database Indexes & Performance Optimizations](#11-database-indexes--performance-optimizations)
 
 ---
 
@@ -327,7 +328,29 @@ Immutable compliance log tracking every business mutation.
 
 ---
 
-## 10. Database Indexes & Performance Optimizations
+## 10. System & White-Labeling Models (`StoreSettings`)
+
+### Model: `StoreSettings`
+Singleton configuration record (`id = "default"`) managing turnkey white-label brand customization and hardware receipt printing parameters.
+
+| Column | Type | Nullable | Default | Description |
+|---|---|:---:|---|---|
+| `id` | `String` | No | `"default"` | Primary Key (Singleton) |
+| `storeName` | `String` | No | `"Order Control System"` | Operating restaurant or business name |
+| `logoUrl` | `String` | Yes | `null` | Public HTTPS URL or static path to brand logo |
+| `phone` | `String` | Yes | `null` | Official hotline or customer support telephone |
+| `address` | `String` | Yes | `null` | Physical restaurant branch address |
+| `taxNumber` | `String` | Yes | `null` | Commercial registration / VAT tax identification |
+| `receiptHeader` | `String` | Yes | `null` | Promotional header message printed on receipts |
+| `receiptFooter` | `String` | Yes | `"شكراً لتعاملكم معنا"` | Closing gratitude message printed on receipts |
+| `currency` | `String` | No | `"ج.م"` | Primary financial currency symbol |
+| `allowTakeaway` | `Boolean` | No | `true` | Operational toggle for customer pickup / takeaway |
+| `soundAlerts` | `Boolean` | No | `true` | Audio synthesizer alerts on kitchen screen |
+| `updatedAt` | `DateTime` | No | `now()` | Timestamp of most recent settings mutation |
+
+---
+
+## 11. Database Indexes & Performance Optimizations
 
 To maintain sub-500ms analytical queries and instantaneous POS lookups under heavy concurrent traffic, the database schema implements the following B-Tree indexes:
 

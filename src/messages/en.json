@@ -73,6 +73,7 @@
     "reports": "Reports",
     "audit": "Audit Log",
     "users": "Users",
+    "settings": "Store Settings",
     "management": "Management",
     "newOrderCTA": "New Order",
     "brandTag": "OPERATIONS & ORDER CONTROL",
@@ -1247,6 +1248,52 @@
       "problemCancelled": "Cancelled Orders",
       "problemDelivery": "Delivery Issues",
       "problemQuality": "Quality Issues"
+    }
+  },
+  "settings": {
+    "title": "Store Settings & Branding",
+    "subtitle": "Customize restaurant profile, thermal receipt templates, and operational modes",
+    "saved": "Settings saved successfully",
+    "saving": "Saving...",
+    "save": "Save Settings",
+    "error": "Error saving settings",
+    "tabs": {
+      "profile": "Store Profile",
+      "receipt": "Receipt Customization",
+      "operations": "Operations"
+    },
+    "profile": {
+      "title": "Store Basic Profile",
+      "desc": "These details appear on thermal receipt headers and executive reports",
+      "storeName": "Store / Restaurant Name",
+      "storeNamePlaceholder": "e.g. Sushi Flower",
+      "logoUrl": "Store Logo URL",
+      "logoUrlPlaceholder": "https://... or /logo.png",
+      "phone": "Phone / Hotline",
+      "phonePlaceholder": "010xxxxxxxx",
+      "address": "Main Address",
+      "addressPlaceholder": "Detailed branch address",
+      "taxNumber": "Tax / VAT / CR Number",
+      "taxNumberPlaceholder": "e.g. 123-456-789",
+      "currency": "Currency Symbol",
+      "currencyPlaceholder": "EGP"
+    },
+    "receipt": {
+      "title": "Thermal Receipt Customization",
+      "desc": "Welcome messages and footer notes on customer receipts",
+      "receiptHeader": "Receipt Header Message",
+      "receiptHeaderPlaceholder": "e.g. Welcome to our restaurant",
+      "receiptFooter": "Receipt Footer Message",
+      "receiptFooterPlaceholder": "e.g. Thank you for dining with us!",
+      "livePreview": "Thermal Receipt Preview (80mm Live Preview)"
+    },
+    "operations": {
+      "title": "Operational Capabilities",
+      "desc": "Control active services and fulfillment modes",
+      "allowTakeaway": "Enable Takeaway / Pickup Service",
+      "allowTakeawayDesc": "Allow orders to be picked up at the counter with 0 delivery fee and no driver",
+      "soundAlerts": "Kitchen Screen Audio Alerts (KDS Chime)",
+      "soundAlertsDesc": "Play automatic chime notification when new orders arrive in the kitchen"
     }
   }
 }

@@ -5,6 +5,36 @@
 
 ---
 
+## [2026-09-19] إطلاق المرحلة 2A: إعدادات المتجر وهوية النظام والفواتير الديناميكية (Phase 2A: Store Profile, White-labeling & Settings)
+**النوع:** Feature, Architecture & Multi-Buyer White-labeling
+**الدافع والمشكلة:**
+- تجهيز النظام للتحول إلى منتج تجاري جاهز للبيع (Commercial Turnkey White-Label Solution) لأي مطعم أو مطبخ سحابي، مما يتطلب تمكين المالك والمدير من تخصيص هوية المتجر واسمه وشعاره ورقم هاتفه ورقمه الضريبي ورسائل الفاتورة والعملة من واجهة تحكم متكاملة دون أي تعديل برمجي أو تدخل فني.
+**اللي اتعمل:**
+1. **نموذج البيانات وقاعدة البيانات (`StoreSettings`):**
+   - إضافة نموذج `StoreSettings` إلى `prisma/schema.prisma` بنمط السجل الفردي المركزي (`id = "default"`).
+   - تطبيق التغييرات وتزامنها مع قاعدة بيانات Supabase Postgres بنجاح عبر Prisma.
+2. **طبقة الخدمات وسجل التدقيق الذري (`src/services/storeSettings.ts`):**
+   - دالة `getStoreSettings()` لجلب الإعدادات مع قيم افتراضية متكاملة في حال عدم وجود سجل مسبق.
+   - دالة `updateStoreSettings(userId, input)` لتحديث الإعدادات ذرياً داخل `prisma.$transaction` وتسجيل حدث `AuditAction.UPDATE` على كيان `StoreSettings` مع فروقات القيم (`oldValue` مقابل `newValue`).
+3. **طبقة واجهات البرمجة (`src/app/api/settings/route.ts`):**
+   - مسار `GET /api/settings` لجلب الإعدادات لكافة الموظفين المصرح لهم.
+   - مسار `PATCH /api/settings` لتحديث الإعدادات مع فرض قيود الصلاحيات الصارمة `requireApiRole("OWNER", "MANAGER")` والتحقق من صحة المدخلات بمخطط Zod.
+4. **واجهة المستخدم وشاشة الإعدادات (`/settings`):**
+   - بناء شاشة Server Component محمية بـ `requirePageUser(["OWNER", "MANAGER"])` في `src/app/[locale]/(dashboard)/settings/page.tsx`.
+   - تطوير مكون `SettingsForm` في `src/components/settings/settings-form.tsx` بحاوية قياسية `max-w-[1440px]` وأبعاد أزرار وحقول متناسقة `h-10`.
+   - توفير محاكاة تفاعلية حية (80mm Live Thermal Preview) تعرض شكل الفاتورة الحرارية واسم المطعم والشعار والبيانات والرسائل فور تعديلها.
+   - إضافة رابط "إعدادات المتجر" بأيقونة `Settings` في شريط التنقل العلوي `dashboard-header.tsx` للمالك والمدير.
+   - تناظر ترجمة صارم 100% بين `src/messages/ar.json` و `src/messages/en.json`.
+5. **تكامل الفاتورة الحرارية مع الهوية الديناميكية (`receipt-ticket-preview.tsx`):**
+   - ربط الفاتورة الحرارية بمصدر الإعدادات اللحظي مع إمكانية تمرير `storeSettings` وتحديث الترويسة والتذييل ديناميكياً بدلاً من النصوص الثابتة.
+6. **التوثيق والـ PDFs وبوابات الجودة:**
+   - تحديث `docs/DATA_DICTIONARY.md` بإضافة القسم 10 الخاص بنموذج `StoreSettings`.
+   - تحديث `docs/API_REFERENCE.md` بإضافة النطاق 13 الخاص بـ `/api/settings`.
+   - تحديث `docs/OPERATIONS_MANUAL.md` بإضافة دليل المالك لإدارة إعدادات وهوية المتجر.
+   - إعادة تجميع وتوليد ملفات الـ PDF التنفيذية بالكامل عبر `scripts/generate-doc-pdfs.ts`.
+   - اجتياز بوابات الجودة: `npm run typecheck` بنسبة 100% (0 أخطاء)، واجتياز سويت الاختبارات الآلية `npm run test:e2e` بنجاح 245 من أصل 245 اختباراً.
+**الملفات المتأثرة:** `prisma/schema.prisma`, `src/services/storeSettings.ts`, `src/app/api/settings/route.ts`, `src/app/[locale]/(dashboard)/settings/page.tsx`, `src/components/settings/settings-form.tsx`, `src/components/layout/dashboard-header.tsx`, `src/components/orders/receipt-ticket-preview.tsx`, `src/messages/ar.json`, `src/messages/en.json`, `docs/DATA_DICTIONARY.md`, `docs/API_REFERENCE.md`, `docs/OPERATIONS_MANUAL.md`, `docs/PDFs/*`, `PROJECT_LOG.md`
+
 ## [2026-09-17] اعتماد سكربتات التثبيت الصريحة في npm (allowScripts Configuration)
 **النوع:** Build & Package Management Security
 **الدافع والمشكلة:**

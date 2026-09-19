@@ -270,7 +270,53 @@ Per-cashier performance metrics and discount audit records.
 
 ## 12. Lookups (`/api/lookups`)
 
-- `GET /api/lookups`: Returns cached reference data (brands, platforms, zones, driver types, active categories) in a single request for fast POS client hydration.
+---
+
+## 13. Store Settings & White-Labeling (`/api/settings`)
+
+### `GET /api/settings`
+Returns active store profile, receipt configuration, and operational fulfillment flags.
+- **Access:** `OWNER`, `MANAGER`, `CASHIER`.
+- **Response `200 OK`:**
+```json
+{
+  "success": true,
+  "settings": {
+    "id": "default",
+    "storeName": "Order Control System",
+    "logoUrl": null,
+    "phone": "01012345678",
+    "address": "Cairo, Egypt",
+    "taxNumber": "123-456-789",
+    "receiptHeader": "Welcome to our store",
+    "receiptFooter": "شكراً لتعاملكم معنا",
+    "currency": "ج.م",
+    "allowTakeaway": true,
+    "soundAlerts": true,
+    "updatedAt": "2026-09-19T15:30:00.000Z"
+  }
+}
+```
+
+### `PATCH /api/settings`
+Updates store identity, receipts, and operational preferences with atomic audit logging.
+- **Access:** Strictly `OWNER`, `MANAGER` only.
+- **Request Body (Zod Validated):**
+```json
+{
+  "storeName": "Tokyo Kitchen",
+  "logoUrl": "https://example.com/logo.png",
+  "phone": "01099887766",
+  "address": "Zamalek, Cairo",
+  "taxNumber": "987-654-321",
+  "receiptHeader": "Fresh Sushi Daily",
+  "receiptFooter": "Thank you for dining with us!",
+  "currency": "ج.م",
+  "allowTakeaway": true,
+  "soundAlerts": true
+}
+```
+- **Response `200 OK`:** `{ "success": true, "settings": { ... } }`
 
 ---
 *Official API Specification for Order Control System. Maintained by Core Engineering.*
