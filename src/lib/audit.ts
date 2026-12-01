@@ -10,6 +10,7 @@ import type { prisma } from "./prisma";
 type Tx = Prisma.TransactionClient | typeof prisma;
 
 export interface AuditEntry {
+  organizationId?: string;
   userId: string;
   action: AuditAction;
   entityType: string;
@@ -19,10 +20,19 @@ export interface AuditEntry {
 }
 
 /** يُستدعى داخل prisma.$transaction من طبقة الخدمات فقط — فشله يفشل العملية كلها */
-export function audit(tx: Tx, entry: AuditEntry): Promise<unknown> {
-  // Phase 4 implementation — signature ثابتة من الآن
+export async function audit(tx: Tx, entry: AuditEntry): Promise<unknown> {
+  let organizationId = entry.organizationId;
+  if (!organizationId) {
+    const actor = await (tx as Tx).user.findUnique({
+      where: { id: entry.userId },
+      select: { organizationId: true },
+    });
+    organizationId = actor?.organizationId ?? "00000000-0000-0000-0000-000000000001";
+  }
+
   return (tx as Tx).auditLog.create({
     data: {
+      organizationId,
       userId: entry.userId,
       action: entry.action,
       entityType: entry.entityType,

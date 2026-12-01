@@ -19,7 +19,7 @@ export async function PATCH(
 
     const { id } = await params;
     const body = updateZoneSchema.parse(await request.json());
-    const updated = await updateDeliveryZone(user.id, id, body);
+    const updated = await updateDeliveryZone(user.id, user.organizationId, id, body);
     return NextResponse.json(updated);
   });
 }

@@ -11,6 +11,7 @@ export interface PrintableReportKPI {
 
 export interface PrintableReportOptions {
   orientation?: "portrait" | "landscape";
+  storeName?: string;
   title: string;
   dateRange: { startDate: string; endDate: string };
   brandName?: string;
@@ -24,10 +25,11 @@ export interface PrintableReportOptions {
 export function generatePrintableReportHtml(options: PrintableReportOptions): string {
   const {
     orientation = "portrait",
+    storeName = "Order Control System",
     title,
     dateRange,
-    brandName = "جميع البراندات (Flower, Mastery, Niwa, Tobiko)",
-    platformName = "جميع المنصات المعتمدة",
+    brandName = "جميع البراندات",
+    platformName = "جميع القنوات المعتمدة",
     kpis = [],
     tableHtml = "",
     generatedBy = "إدارة النظام (System Administrator)",
@@ -59,7 +61,7 @@ export function generatePrintableReportHtml(options: PrintableReportOptions): st
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title} — Sushi Flower</title>
+  <title>${title} — ${storeName}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -327,8 +329,8 @@ export function generatePrintableReportHtml(options: PrintableReportOptions): st
     <div class="header">
       <div class="header-right">
         <div class="brand-title">
-          <span>🍣</span>
-          <span>Sushi Flower — Dark Kitchen Management</span>
+          <span>📊</span>
+          <span>${storeName}</span>
         </div>
         <div class="report-subtitle">${title}</div>
       </div>
@@ -383,7 +385,7 @@ export function generatePrintableReportHtml(options: PrintableReportOptions): st
 
     <!-- 6. Footer -->
     <div class="footer-notice">
-      مستند رسمي صادر آلياً من نظام إدارة ومراقبة الأوردرات — Sushi Flower Dark Kitchen. سري وللاستخدام الداخلي فقط.
+      مستند رسمي صادر آلياً من نظام إدارة ومراقبة الطلبات — ${storeName}. سري وللاستخدام الداخلي فقط.
     </div>
   </div>
 </body>

@@ -14,12 +14,15 @@ import {
 } from "../src/services/audit";
 import { requireRole, AuthError, __setMockSessionUser } from "../src/lib/auth";
 import { GET, POST, PUT, PATCH, DELETE } from "../src/app/api/audit/route";
+import { ensureDefaultOrganization } from "../src/services/organization";
 
 console.log("================================================================================");
 console.log("🚀 STARTING PHASE 10 AUTOMATED VERIFICATION: AUDIT LOG & ACTIVITY MONITORING");
 console.log("================================================================================\n");
 
 async function runPhase10Verification() {
+  const org = await ensureDefaultOrganization();
+  const orgId = org.id;
   const testOwnerEmail = "owner-verify-phase10@sushi.local";
   const testManagerEmail = "manager-verify-phase10@sushi.local";
   const testCashierEmail = "cashier-verify-phase10@sushi.local";
@@ -92,6 +95,7 @@ async function runPhase10Verification() {
     // 1. Create Test Owner
     const owner = await prisma.user.create({
       data: {
+        organizationId: orgId,
         email: testOwnerEmail,
         name: "Phase 10 Test Owner",
         role: Role.OWNER,
@@ -104,6 +108,7 @@ async function runPhase10Verification() {
     // 2. Create Test Manager
     const manager = await prisma.user.create({
       data: {
+        organizationId: orgId,
         email: testManagerEmail,
         name: "Phase 10 Test Manager",
         role: Role.MANAGER,
@@ -116,6 +121,7 @@ async function runPhase10Verification() {
     // 3. Create Test Cashier
     const cashier = await prisma.user.create({
       data: {
+        organizationId: orgId,
         email: testCashierEmail,
         name: "Phase 10 Test Cashier",
         role: Role.CASHIER,
@@ -127,16 +133,16 @@ async function runPhase10Verification() {
 
     // 4. Create Brand, Category, Product, Platform, ExpenseType
     const brand = await prisma.brand.upsert({
-      where: { name: testBrandName },
+      where: { organizationId_name: { organizationId: orgId, name: testBrandName } },
       update: { isActive: true },
-      create: { name: testBrandName, isActive: true },
+      create: { organizationId: orgId, name: testBrandName, isActive: true },
     });
     testBrandId = brand.id;
 
     const category = await prisma.category.upsert({
       where: { id: "cat-verify-phase10" },
       update: { name: testCategoryName, brandId: brand.id, isActive: true },
-      create: { id: "cat-verify-phase10", name: testCategoryName, brandId: brand.id, isActive: true },
+      create: { id: "cat-verify-phase10", organizationId: orgId, name: testCategoryName, brandId: brand.id, isActive: true },
     });
     testCategoryId = category.id;
 
@@ -145,6 +151,7 @@ async function runPhase10Verification() {
       update: { name: "Phase 10 Dragon Roll", price: 200, categoryId: category.id, isActive: true },
       create: {
         id: "prod-verify-phase10",
+        organizationId: orgId,
         name: "Phase 10 Dragon Roll",
         price: 200,
         categoryId: category.id,
@@ -154,16 +161,16 @@ async function runPhase10Verification() {
     testProductId = product.id;
 
     const platform = await prisma.platform.upsert({
-      where: { name: testPlatformName },
+      where: { organizationId_name: { organizationId: orgId, name: testPlatformName } },
       update: { isActive: true },
-      create: { name: testPlatformName, isActive: true },
+      create: { organizationId: orgId, name: testPlatformName, key: "phase-10-direct-platform", isActive: true },
     });
     testPlatformId = platform.id;
 
     const expenseType = await prisma.expenseType.upsert({
-      where: { name: testExpenseTypeName },
+      where: { organizationId_name: { organizationId: orgId, name: testExpenseTypeName } },
       update: { isDefault: false },
-      create: { name: testExpenseTypeName, isDefault: false, createdBy: ownerUserId },
+      create: { organizationId: orgId, name: testExpenseTypeName, isDefault: false, createdBy: ownerUserId },
     });
     testExpenseTypeId = expenseType.id;
 
@@ -176,7 +183,7 @@ async function runPhase10Verification() {
 
     // 1. Create Order with Cashier (requesting discount triggers PENDING state)
     const order = await createOrder(
-      { id: cashierUserId, role: Role.CASHIER },
+      { id: cashierUserId, role: Role.CASHIER, organizationId: orgId },
       {
         platformId: testPlatformId,
         brandId: testBrandId,
@@ -206,6 +213,7 @@ async function runPhase10Verification() {
     // 2. Advance Order Status: NEW -> CONFIRMED -> PREPARING
     const confirmedOrder = await transitionOrderStatus(
       cashierUserId,
+      orgId,
       order.id,
       OrderStatus.CONFIRMED
     );
@@ -213,6 +221,7 @@ async function runPhase10Verification() {
 
     const preparingOrder = await transitionOrderStatus(
       cashierUserId,
+      orgId,
       order.id,
       OrderStatus.PREPARING
     );
@@ -231,7 +240,7 @@ async function runPhase10Verification() {
 
     // 3. Approve Discount by Owner
     const decidedOrder = await decideDiscount(
-      { id: ownerUserId, role: Role.OWNER },
+      { id: ownerUserId, role: Role.OWNER, organizationId: orgId },
       order.id,
       "APPROVED"
     );
@@ -247,7 +256,7 @@ async function runPhase10Verification() {
     console.log("  ✓ Discount approval verified with atomic DISCOUNT_APPROVE audit trail.");
 
     // 4. Log Expense by Cashier
-    const expense = await createExpense(cashierUserId, {
+    const expense = await createExpense(cashierUserId, orgId, {
       expenseTypeId: testExpenseTypeId,
       description: "Kitchen cleaning supplies",
       value: 150,
@@ -283,7 +292,7 @@ async function runPhase10Verification() {
     console.log("\n📍 [Step 3/6] Multi-Criteria Filter Verification via Service Layer...");
 
     // 1. Filter by action: STATUS_CHANGE
-    const statusLogs = await listAuditLogs({ action: "STATUS_CHANGE" });
+    const statusLogs = await listAuditLogs(orgId, { action: "STATUS_CHANGE" });
     assert.ok(statusLogs.logs.length >= 2, "Must return at least 2 status change logs");
     for (const log of statusLogs.logs) {
       assert.strictEqual(log.action, "STATUS_CHANGE");
@@ -291,14 +300,14 @@ async function runPhase10Verification() {
     console.log("  ✓ Filter by action (STATUS_CHANGE) returns strictly matching records.");
 
     // 2. Filter by entityType: Order vs User
-    const orderLogs = await listAuditLogs({ entityType: "Order", entityId: order.id });
+    const orderLogs = await listAuditLogs(orgId, { entityType: "Order", entityId: order.id });
     assert.ok(orderLogs.logs.length >= 4, "Must return at least 4 logs for this order");
     for (const log of orderLogs.logs) {
       assert.strictEqual(log.entityType, "Order");
       assert.strictEqual(log.entityId, order.id);
     }
 
-    const userLogs = await listAuditLogs({ entityType: "User", entityId: cashierUserId });
+    const userLogs = await listAuditLogs(orgId, { entityType: "User", entityId: cashierUserId });
     assert.ok(userLogs.logs.length >= 1, "Must return at least 1 log for cashier user");
     for (const log of userLogs.logs) {
       assert.strictEqual(log.entityType, "User");
@@ -307,7 +316,7 @@ async function runPhase10Verification() {
     console.log("  ✓ Filter by entityType ('Order' vs 'User') accurately segregates records.");
 
     // 3. Filter by userId: Cashier
-    const cashierLogs = await listAuditLogs({ userId: cashierUserId });
+    const cashierLogs = await listAuditLogs(orgId, { userId: cashierUserId });
     assert.ok(cashierLogs.logs.length >= 3, "Cashier must have at least 3 audit entries");
     for (const log of cashierLogs.logs) {
       assert.strictEqual(log.userId, cashierUserId);
@@ -316,7 +325,7 @@ async function runPhase10Verification() {
 
     // 4. Filter by date range (today)
     const todayStr = new Date().toISOString().split("T")[0];
-    const dateRangeLogs = await listAuditLogs({
+    const dateRangeLogs = await listAuditLogs(orgId, {
       startDate: todayStr,
       endDate: todayStr,
     });
@@ -324,7 +333,7 @@ async function runPhase10Verification() {
     console.log("  ✓ Filter by date range (startDate/endDate) accurately bounds results.");
 
     // 5. Pagination
-    const page1 = await listAuditLogs({ page: 1, limit: 2 });
+    const page1 = await listAuditLogs(orgId, { page: 1, limit: 2 });
     assert.strictEqual(page1.page, 1);
     assert.strictEqual(page1.limit, 2);
     assert.strictEqual(page1.logs.length, 2);
@@ -333,7 +342,7 @@ async function runPhase10Verification() {
     console.log(`  ✓ Pagination verified: page 1 of ${page1.totalPages} (limit 2, total ${page1.total}).`);
 
     // 6. getAuditStats
-    const stats = await getAuditStats();
+    const stats = await getAuditStats(orgId);
     assert.ok(stats.totalLogs >= 5);
     assert.ok(stats.todayCount >= 5);
     assert.ok(stats.statusChangeCount >= 2);
@@ -353,6 +362,7 @@ async function runPhase10Verification() {
       email: testOwnerEmail,
       name: "Phase 10 Test Owner",
       role: Role.OWNER,
+      organizationId: orgId,
     });
     const authOwner = await requireRole("OWNER");
     assert.strictEqual(authOwner.id, ownerUserId);
@@ -365,6 +375,7 @@ async function runPhase10Verification() {
       email: testManagerEmail,
       name: "Phase 10 Test Manager",
       role: Role.MANAGER,
+      organizationId: orgId,
     });
     await assert.rejects(
       async () => requireRole("OWNER"),
@@ -379,6 +390,7 @@ async function runPhase10Verification() {
       email: testCashierEmail,
       name: "Phase 10 Test Cashier",
       role: Role.CASHIER,
+      organizationId: orgId,
     });
     await assert.rejects(
       async () => requireRole("OWNER"),
@@ -401,6 +413,7 @@ async function runPhase10Verification() {
       email: testOwnerEmail,
       name: "Phase 10 Test Owner",
       role: Role.OWNER,
+      organizationId: orgId,
     });
     const allowedReq = new NextRequest("http://localhost/api/audit?limit=5");
     const allowedRes = await GET(allowedReq);

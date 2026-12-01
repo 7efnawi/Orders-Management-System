@@ -16,7 +16,7 @@ export async function GET(
     if (isResponse(user)) return user;
 
     const { id } = await params;
-    const closing = await getDailyClosingById(id);
+    const closing = await getDailyClosingById(user.organizationId, id);
     if (!closing) {
       return apiError("NOT_FOUND", "Daily closing not found", 404);
     }
@@ -37,7 +37,7 @@ export async function PATCH(
     const body = await request.json();
     const parsed = updateClosingSchema.parse(body);
 
-    const updated = await updateDailyClosing(user.id, id, { notes: parsed.notes });
+    const updated = await updateDailyClosing(user.id, user.organizationId, id, { notes: parsed.notes });
     return NextResponse.json({ closing: updated });
   });
 }

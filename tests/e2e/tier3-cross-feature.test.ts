@@ -400,7 +400,7 @@ export async function runTier3Tests(): Promise<TestRunner> {
     });
     assert.ok(html.includes("<!DOCTYPE html>"), "Should contain DOCTYPE");
     assert.ok(html.includes("@page { size: A4 portrait;"), "Should define A4 page size");
-    assert.ok(html.includes("Sushi Flower"), "Should include brand header");
+    assert.ok(html.includes("Order Control System"), "Should include brand header");
     assert.ok(html.includes("25,000 ج.م"), "Should include KPI value");
     assert.ok(html.includes("page-break-inside"), "Should configure page break rules");
   });

@@ -9,6 +9,7 @@ import {
   ensureLocalUser,
   UserError,
 } from "../src/services/users";
+import { ensureDefaultOrganization } from "../src/services/organization";
 
 console.log("================================================================================");
 console.log("🚀 STARTING PHASE 9 AUTOMATED VERIFICATION: USER MANAGEMENT & ROLE ACCESS CONTROL");
@@ -49,8 +50,10 @@ async function runPhase9Verification() {
       },
     });
 
+    const org = await ensureDefaultOrganization();
     const owner = await prisma.user.create({
       data: {
+        organizationId: org.id,
         email: testOwnerEmail,
         name: "Phase 9 Test Owner",
         role: Role.OWNER,

@@ -23,6 +23,7 @@ import {
   transitionOrderStatus,
   getOrderById,
 } from "../src/services/orders";
+import { ensureDefaultOrganization } from "../src/services/organization";
 
 console.log("================================================================================");
 console.log("🚀 STARTING PHASE 5 AUTOMATED VERIFICATION & DELIVERY SUBSYSTEM VALIDATION");
@@ -33,12 +34,15 @@ async function runPhase5Verification() {
   // STEP 1: Check or Seed Test Lookup Data (Users, Brand, Category, Product, Platform)
   // ─────────────────────────────────────────────────────────────────────────────
   console.log("📍 [Step 1/5] Checking & seeding test lookup data...");
+  const org = await ensureDefaultOrganization();
+  const orgId = org.id;
 
   // Seed / Upsert Owner & Cashier Users
   const ownerUser = await prisma.user.upsert({
     where: { email: "owner-verify-phase5@sushi.local" },
     update: { role: Role.OWNER, isActive: true },
     create: {
+      organizationId: orgId,
       email: "owner-verify-phase5@sushi.local",
       name: "Phase 5 Owner",
       role: Role.OWNER,
@@ -50,6 +54,7 @@ async function runPhase5Verification() {
     where: { email: "cashier-verify-phase5@sushi.local" },
     update: { role: Role.CASHIER, isActive: true },
     create: {
+      organizationId: orgId,
       email: "cashier-verify-phase5@sushi.local",
       name: "Phase 5 Cashier",
       role: Role.CASHIER,
@@ -59,18 +64,19 @@ async function runPhase5Verification() {
 
   // Seed / Upsert Brand
   const testBrand = await prisma.brand.upsert({
-    where: { name: "Phase 5 Brand Sushi" },
+    where: { organizationId_name: { organizationId: orgId, name: "Phase 5 Brand Sushi" } },
     update: { isActive: true },
-    create: { name: "Phase 5 Brand Sushi", isActive: true },
+    create: { organizationId: orgId, name: "Phase 5 Brand Sushi", isActive: true },
   });
 
   // Seed / Upsert Category
   let testCategory = await prisma.category.findFirst({
-    where: { brandId: testBrand.id, name: "Phase 5 Rolls" },
+    where: { organizationId: orgId, brandId: testBrand.id, name: "Phase 5 Rolls" },
   });
   if (!testCategory) {
     testCategory = await prisma.category.create({
       data: {
+        organizationId: orgId,
         brandId: testBrand.id,
         name: "Phase 5 Rolls",
         sortOrder: 1,
@@ -81,11 +87,12 @@ async function runPhase5Verification() {
 
   // Seed / Upsert Product
   let product1 = await prisma.product.findFirst({
-    where: { categoryId: testCategory.id, name: "Phase 5 Spicy Tuna" },
+    where: { organizationId: orgId, categoryId: testCategory.id, name: "Phase 5 Spicy Tuna" },
   });
   if (!product1) {
     product1 = await prisma.product.create({
       data: {
+        organizationId: orgId,
         categoryId: testCategory.id,
         name: "Phase 5 Spicy Tuna",
         price: new Prisma.Decimal(150.0),
@@ -96,15 +103,20 @@ async function runPhase5Verification() {
 
   // Seed / Upsert Platform
   const testPlatform = await prisma.platform.upsert({
-    where: { name: "Phase 5 Direct" },
+    where: { organizationId_name: { organizationId: orgId, name: "Phase 5 Direct" } },
     update: { isActive: true },
-    create: { name: "Phase 5 Direct", isActive: true },
+    create: {
+      organizationId: orgId,
+      name: "Phase 5 Direct",
+      key: "phase-5-direct",
+      isActive: true,
+    },
   });
 
   // Clean up any existing Phase 5 test orders/zones/drivers for clean test repeatability
   const testPhone = "01055559999";
   const existingCustomers = await prisma.customer.findMany({
-    where: { phone: testPhone },
+    where: { organizationId: orgId, phone: testPhone },
     select: { id: true },
   });
   if (existingCustomers.length > 0) {
@@ -164,7 +176,7 @@ async function runPhase5Verification() {
   console.log("\n📍 [Step 2/5] Testing Delivery Zone CRUD operations & filtering...");
 
   // Create Zone A: name="Phase 5 Test Zone 1", fee=50
-  const zoneA = await createDeliveryZone(ownerUser.id, {
+  const zoneA = await createDeliveryZone(ownerUser.id, orgId, {
     name: "Phase 5 Test Zone 1",
     fee: 50,
   });
@@ -185,16 +197,16 @@ async function runPhase5Verification() {
   assert.strictEqual(zoneCreateAudit.userId, ownerUser.id);
 
   // Update Zone A fee to 60
-  const updatedFeeZone = await updateDeliveryZone(ownerUser.id, zoneA.id, { fee: 60 });
+  const updatedFeeZone = await updateDeliveryZone(ownerUser.id, orgId, zoneA.id, { fee: 60 });
   assert.strictEqual(Number(updatedFeeZone.fee), 60);
 
   // Update Zone A isActive to false
-  const deactivatedZone = await updateDeliveryZone(ownerUser.id, zoneA.id, { isActive: false });
+  const deactivatedZone = await updateDeliveryZone(ownerUser.id, orgId, zoneA.id, { isActive: false });
   assert.strictEqual(deactivatedZone.isActive, false);
 
   // Verify listDeliveryZones filtering
-  const activeZones = await listDeliveryZones(false);
-  const allZones = await listDeliveryZones(true);
+  const activeZones = await listDeliveryZones(orgId, false);
+  const allZones = await listDeliveryZones(orgId, true);
   assert.ok(
     !activeZones.some((z) => z.id === zoneA.id),
     "listDeliveryZones(false) must NOT contain deactivated Zone A"
@@ -205,7 +217,7 @@ async function runPhase5Verification() {
   );
 
   // Re-activate Zone A for subsequent order tests
-  const reactivatedZone = await updateDeliveryZone(ownerUser.id, zoneA.id, { isActive: true });
+  const reactivatedZone = await updateDeliveryZone(ownerUser.id, orgId, zoneA.id, { isActive: true });
   assert.strictEqual(reactivatedZone.isActive, true);
 
   console.log(`✓ Zone CRUD complete: Created (fee: 50), Updated (fee: 60), Inactive filtering verified, Reactivated`);
@@ -216,15 +228,15 @@ async function runPhase5Verification() {
   console.log("\n📍 [Step 3/5] Testing Delivery Driver CRUD (OWN, APP, EXTERNAL) & filtering...");
 
   // Create 3 drivers for fleet types (OWN, APP, EXTERNAL)
-  const driverOwn = await createDeliveryDriver(ownerUser.id, {
+  const driverOwn = await createDeliveryDriver(ownerUser.id, orgId, {
     name: "Phase 5 Driver OWN",
     type: DriverType.OWN,
   });
-  const driverApp = await createDeliveryDriver(ownerUser.id, {
+  const driverApp = await createDeliveryDriver(ownerUser.id, orgId, {
     name: "Phase 5 Driver APP",
     type: DriverType.APP,
   });
-  const driverExternal = await createDeliveryDriver(ownerUser.id, {
+  const driverExternal = await createDeliveryDriver(ownerUser.id, orgId, {
     name: "Phase 5 Driver EXTERNAL",
     type: DriverType.EXTERNAL,
   });
@@ -234,20 +246,20 @@ async function runPhase5Verification() {
   assert.strictEqual(driverExternal.type, DriverType.EXTERNAL);
 
   // Update Driver OWN name & toggle isActive
-  const updatedDriverOwn = await updateDeliveryDriver(ownerUser.id, driverOwn.id, {
+  const updatedDriverOwn = await updateDeliveryDriver(ownerUser.id, orgId, driverOwn.id, {
     name: "Phase 5 Driver OWN Renamed",
   });
   assert.strictEqual(updatedDriverOwn.name, "Phase 5 Driver OWN Renamed");
 
-  const deactivatedDriverOwn = await updateDeliveryDriver(ownerUser.id, driverOwn.id, {
+  const deactivatedDriverOwn = await updateDeliveryDriver(ownerUser.id, orgId, driverOwn.id, {
     isActive: false,
   });
   assert.strictEqual(deactivatedDriverOwn.isActive, false);
 
   // Verify listDeliveryDrivers filtering
-  const activeDrivers = await listDeliveryDrivers(false);
-  const allDrivers = await listDeliveryDrivers(true);
-  const appDrivers = await listDeliveryDrivers(true, DriverType.APP);
+  const activeDrivers = await listDeliveryDrivers(orgId, false);
+  const allDrivers = await listDeliveryDrivers(orgId, true);
+  const appDrivers = await listDeliveryDrivers(orgId, true, DriverType.APP);
 
   assert.ok(
     !activeDrivers.some((d) => d.id === driverOwn.id),
@@ -267,7 +279,7 @@ async function runPhase5Verification() {
   );
 
   // Reactivate driver
-  const reactivatedDriverOwn = await updateDeliveryDriver(ownerUser.id, driverOwn.id, {
+  const reactivatedDriverOwn = await updateDeliveryDriver(ownerUser.id, orgId, driverOwn.id, {
     isActive: true,
   });
   assert.strictEqual(reactivatedDriverOwn.isActive, true);
@@ -281,7 +293,7 @@ async function runPhase5Verification() {
 
   // 1. Create order assigned to Zone A (fee: 60) with Driver OWN
   const order1 = await createOrder(
-    { id: cashierUser.id, role: cashierUser.role },
+    { id: cashierUser.id, role: cashierUser.role, organizationId: orgId },
     {
       brandId: testBrand.id,
       platformId: testPlatform.id,
@@ -315,7 +327,7 @@ async function runPhase5Verification() {
   assert.ok(createOrderAudit, "AuditLog CREATE must exist for order1");
 
   // 2. Reassign driver to Driver APP -> deliveryFee must be ZEROED (0)
-  const orderWithApp = await assignDriverToOrder(cashierUser.id, order1.id, driverApp.id);
+  const orderWithApp = await assignDriverToOrder(cashierUser.id, orgId, order1.id, driverApp.id);
   assert.strictEqual(Number(orderWithApp.deliveryFee), 0, "Delivery fee must be ZERO (0) for Driver APP");
   assert.strictEqual(orderWithApp.driverId, driverApp.id, "driverId must match Driver APP");
 
@@ -335,12 +347,12 @@ async function runPhase5Verification() {
   assert.strictEqual(appNewVal.deliveryFee, 0);
 
   // 3. Reassign driver back to Driver OWN -> deliveryFee must be RESTORED to 60
-  const orderRestoredOwn = await assignDriverToOrder(cashierUser.id, order1.id, driverOwn.id);
+  const orderRestoredOwn = await assignDriverToOrder(cashierUser.id, orgId, order1.id, driverOwn.id);
   assert.strictEqual(Number(orderRestoredOwn.deliveryFee), 60, "Delivery fee must be RESTORED to 60 for Driver OWN");
   assert.strictEqual(orderRestoredOwn.driverId, driverOwn.id, "driverId must match Driver OWN");
 
   // 4. Reassign driver to Driver EXTERNAL -> deliveryFee must be 60 (Zone Fee)
-  const orderWithExternal = await assignDriverToOrder(cashierUser.id, order1.id, driverExternal.id);
+  const orderWithExternal = await assignDriverToOrder(cashierUser.id, orgId, order1.id, driverExternal.id);
   assert.strictEqual(Number(orderWithExternal.deliveryFee), 60, "Delivery fee must be 60 for Driver EXTERNAL");
   assert.strictEqual(orderWithExternal.driverId, driverExternal.id, "driverId must match Driver EXTERNAL");
 
@@ -353,35 +365,35 @@ async function runPhase5Verification() {
   console.log("\n📍 [Step 5/5] Testing Order Lifecycle progression with Driver Assignment & Timestamps...");
 
   // Progress: NEW -> CONFIRMED -> PREPARING -> READY
-  const confirmed = await transitionOrderStatus(cashierUser.id, order1.id, OrderStatus.CONFIRMED);
+  const confirmed = await transitionOrderStatus(cashierUser.id, orgId, order1.id, OrderStatus.CONFIRMED);
   assert.strictEqual(confirmed.status, OrderStatus.CONFIRMED);
   assert.ok(confirmed.confirmedAt, "confirmedAt must be set");
 
-  const preparing = await transitionOrderStatus(cashierUser.id, order1.id, OrderStatus.PREPARING);
+  const preparing = await transitionOrderStatus(cashierUser.id, orgId, order1.id, OrderStatus.PREPARING);
   assert.strictEqual(preparing.status, OrderStatus.PREPARING);
   assert.ok(preparing.preparingAt, "preparingAt must be set");
 
-  const ready = await transitionOrderStatus(cashierUser.id, order1.id, OrderStatus.READY);
+  const ready = await transitionOrderStatus(cashierUser.id, orgId, order1.id, OrderStatus.READY);
   assert.strictEqual(ready.status, OrderStatus.READY);
   assert.ok(ready.readyAt, "readyAt must be set");
 
   // Assign Driver OWN at READY state
-  const readyWithDriver = await assignDriverToOrder(cashierUser.id, order1.id, driverOwn.id);
+  const readyWithDriver = await assignDriverToOrder(cashierUser.id, orgId, order1.id, driverOwn.id);
   assert.strictEqual(readyWithDriver.driverId, driverOwn.id);
   assert.strictEqual(Number(readyWithDriver.deliveryFee), 60);
 
   // Progress: READY -> OUT_FOR_DELIVERY
-  const outForDelivery = await transitionOrderStatus(cashierUser.id, order1.id, OrderStatus.OUT_FOR_DELIVERY);
+  const outForDelivery = await transitionOrderStatus(cashierUser.id, orgId, order1.id, OrderStatus.OUT_FOR_DELIVERY);
   assert.strictEqual(outForDelivery.status, OrderStatus.OUT_FOR_DELIVERY);
   assert.ok(outForDelivery.outForDeliveryAt, "outForDeliveryAt must be set");
 
   // Progress: OUT_FOR_DELIVERY -> DELIVERED
-  const delivered = await transitionOrderStatus(cashierUser.id, order1.id, OrderStatus.DELIVERED);
+  const delivered = await transitionOrderStatus(cashierUser.id, orgId, order1.id, OrderStatus.DELIVERED);
   assert.strictEqual(delivered.status, OrderStatus.DELIVERED);
   assert.ok(delivered.deliveredAt, "deliveredAt must be set");
 
   // Fetch full details via getOrderById and verify complete record
-  const finalOrder = await getOrderById(order1.id);
+  const finalOrder = await getOrderById(orgId, order1.id);
   assert.ok(finalOrder, "Final order details must exist");
   assert.strictEqual(finalOrder.status, OrderStatus.DELIVERED);
   assert.strictEqual(finalOrder.driverId, driverOwn.id);

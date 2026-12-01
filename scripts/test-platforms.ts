@@ -2,6 +2,7 @@ import "dotenv/config";
 import assert from "node:assert";
 import { getPlatformToken, PLATFORM_TOKENS } from "../src/lib/visualTokens";
 import { listPlatforms } from "../src/services/lookups";
+import { ensureDefaultOrganization } from "../src/services/organization";
 
 async function testPlatforms() {
   console.log("▶ Testing Standard 6 Platforms & Visual Tokens...");
@@ -39,7 +40,8 @@ async function testPlatforms() {
   console.log("✔ Token resolution passed for all 6 platforms.");
 
   // 3. Verify lookup service returns all 6 active platforms
-  const dbPlatforms = await listPlatforms();
+  const org = await ensureDefaultOrganization();
+  const dbPlatforms = await listPlatforms(org.id);
   console.log("DB Platforms:", dbPlatforms.map(p => p.name));
   const expectedNames = ["Talabat", "InstaShop", "Harry App", "Elmenus", "Facebook", "Phone"];
   for (const expected of expectedNames) {

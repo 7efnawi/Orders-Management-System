@@ -12,7 +12,7 @@ export default async function DashboardPage({
   setRequestLocale(locale);
 
   const user = await requirePageUser();
-  const overview = await getDashboardOverview(user.id, user.role);
+  const overview = await getDashboardOverview(user.organizationId, user.id, user.role);
 
   return (
     <DashboardOverviewClient

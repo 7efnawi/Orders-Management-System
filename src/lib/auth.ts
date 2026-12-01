@@ -1,22 +1,38 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import type { Role } from "@prisma/client";
+import type { Role } from "@/types/enums";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "./prisma";
 
-// Single Source of Truth لصلاحيات الأدوار (Directives §3 — FR-AUTH-02)
-// المصدر: جدول User محليًا (المواصفة §4) مع جلسة Supabase Auth
+// Single Source of Truth لصلاحيات الأدوار وعزل المستأجرين (Multi-Tenant Isolation)
 
 export interface SessionUser {
   id: string;
   email: string;
   name: string;
   role: Role;
+  organizationId: string;
+  organizationName?: string;
 }
 
 export class AuthError extends Error {
   constructor(public code: "UNAUTHENTICATED" | "FORBIDDEN" | "INACTIVE") {
     super(code);
+  }
+}
+
+/**
+ * Enforces strict tenant isolation (fail-closed) before returning or mutating any entity.
+ */
+export function assertTenantScope(
+  resourceOrganizationId: string | null | undefined,
+  actorOrganizationId: string
+): void {
+  if (!resourceOrganizationId) {
+    throw new Error("NOT_FOUND: Resource not found");
+  }
+  if (resourceOrganizationId !== actorOrganizationId) {
+    throw new Error("FORBIDDEN: Cross-tenant access denied");
   }
 }
 
@@ -41,12 +57,32 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
 
   const local = await prisma.user.findUnique({
     where: { email: user.email },
-    select: { id: true, email: true, name: true, role: true, isActive: true },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      isActive: true,
+      organizationId: true,
+      organization: {
+        select: {
+          name: true,
+          isActive: true,
+        },
+      },
+    },
   });
 
-  if (!local || !local.isActive) return null;
+  if (!local || !local.isActive || !local.organization?.isActive) return null;
 
-  return { id: local.id, email: local.email, name: local.name, role: local.role };
+  return {
+    id: local.id,
+    email: local.email,
+    name: local.name,
+    role: local.role,
+    organizationId: local.organizationId,
+    organizationName: local.organization.name,
+  };
 });
 
 /** للـ API routes — بيرمي AuthError والراوت بيحوّلها 401/403 */

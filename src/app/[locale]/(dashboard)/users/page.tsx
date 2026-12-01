@@ -17,9 +17,10 @@ export default async function UsersPage({
     redirect("/");
   }
 
-  const rawUsers = await listUsers(
-    user.role === "MANAGER" ? { role: "CASHIER" } : undefined
-  );
+  const rawUsers = await listUsers({
+    organizationId: user.organizationId,
+    ...(user.role === "MANAGER" ? { role: "CASHIER" } : {}),
+  });
   const users = rawUsers.map((u) => ({
     id: u.id,
     name: u.name,

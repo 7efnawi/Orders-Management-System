@@ -21,7 +21,7 @@ export async function PATCH(
 
     const { id } = await params;
     const body = patchSchema.parse(await request.json());
-    const product = await updateProduct(user.id, id, body);
+    const product = await updateProduct(user.id, user.organizationId, id, body);
     return NextResponse.json(product);
   });
 }

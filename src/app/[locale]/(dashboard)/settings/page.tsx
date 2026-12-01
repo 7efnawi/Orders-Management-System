@@ -2,6 +2,8 @@ import { setRequestLocale } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { requirePageUser } from "@/lib/auth";
 import { getStoreSettings } from "@/services/storeSettings";
+import { listBrands } from "@/services/menu";
+import { listPlatforms } from "@/services/lookups";
 import { SettingsForm } from "@/components/settings/settings-form";
 
 export default async function SettingsPage({
@@ -17,7 +19,17 @@ export default async function SettingsPage({
     redirect("/");
   }
 
-  const settings = await getStoreSettings();
+  const [settings, brands, platforms] = await Promise.all([
+    getStoreSettings(user.organizationId),
+    listBrands(user.organizationId, true),
+    listPlatforms(user.organizationId, true),
+  ]);
 
-  return <SettingsForm initialSettings={settings} />;
+  return (
+    <SettingsForm
+      initialSettings={settings}
+      initialBrands={brands}
+      initialPlatforms={platforms}
+    />
+  );
 }

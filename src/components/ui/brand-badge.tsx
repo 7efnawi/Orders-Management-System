@@ -4,6 +4,8 @@ import { getBrandToken } from "@/lib/visualTokens";
 
 export interface BrandBadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   brandName?: string | null;
+  hexColor?: string | null;
+  badgeLabel?: string | null;
   showKanji?: boolean;
   size?: "sm" | "md" | "lg";
   variant?: "solid" | "subtle" | "outline";
@@ -12,13 +14,18 @@ export interface BrandBadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 
 export function BrandBadge({
   brandName,
+  hexColor,
+  badgeLabel,
   showKanji = true,
   size = "md",
   variant = "subtle",
   className,
   ...props
 }: BrandBadgeProps) {
-  const token = getBrandToken(brandName);
+  const token = getBrandToken(
+    brandName,
+    hexColor || badgeLabel ? { hexColor, badgeLabel } : undefined
+  );
 
   const sizeStyles = {
     sm: "text-[10px] px-1.5 py-0.5 gap-1",

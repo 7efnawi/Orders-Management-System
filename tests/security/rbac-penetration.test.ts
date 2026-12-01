@@ -237,6 +237,7 @@ async function runPenetrationSuite() {
           email: `${role.toLowerCase()}@security-pen.local`,
           name: `Penetration ${role}`,
           role,
+          organizationId: "00000000-0000-0000-0000-000000000001",
         });
 
         try {
@@ -266,6 +267,7 @@ async function runPenetrationSuite() {
           email: `${role.toLowerCase()}@security-pen.local`,
           name: `Penetration ${role}`,
           role,
+          organizationId: "00000000-0000-0000-0000-000000000001",
         });
 
         try {

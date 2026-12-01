@@ -13,6 +13,7 @@ import {
   listExpenses,
   getExpenseById,
 } from "../src/services/expenses";
+import { DEFAULT_ORGANIZATION_ID, ensureDefaultOrganization } from "../src/services/organization";
 
 console.log("================================================================================");
 console.log("🚀 STARTING EXPENSE SERVICE LAYER VERIFICATION TESTS");
@@ -21,6 +22,7 @@ console.log("===================================================================
 async function runExpenseServiceTests() {
   const testAdminId = "user-admin-test-expenses";
   const testCashierId = "user-cashier-test-expenses";
+  const defaultOrgId = DEFAULT_ORGANIZATION_ID;
 
   // ─────────────────────────────────────────────────────────────────────────────
   // STEP 1: Unit Validation Tests (Input validation without relying on valid DB records)
@@ -30,7 +32,7 @@ async function runExpenseServiceTests() {
   // Expense Type: empty name
   await assert.rejects(
     async () => {
-      await createExpenseType(testAdminId, "   ");
+      await createExpenseType(testAdminId, defaultOrgId, "   ");
     },
     /INVALID_NAME/
   );
@@ -38,7 +40,7 @@ async function runExpenseServiceTests() {
   // Expense Type: empty userId
   await assert.rejects(
     async () => {
-      await createExpenseType("", "Custom Category");
+      await createExpenseType("", defaultOrgId, "Custom Category");
     },
     /INVALID_USER_ID/
   );
@@ -46,7 +48,7 @@ async function runExpenseServiceTests() {
   // Expense: empty userId
   await assert.rejects(
     async () => {
-      await createExpense("", {
+      await createExpense("", defaultOrgId, {
         expenseTypeId: "et-1",
         description: "Test",
         value: 100,
@@ -58,7 +60,7 @@ async function runExpenseServiceTests() {
   // Expense: empty expenseTypeId
   await assert.rejects(
     async () => {
-      await createExpense(testCashierId, {
+      await createExpense(testCashierId, defaultOrgId, {
         expenseTypeId: "",
         description: "Test",
         value: 100,
@@ -70,7 +72,7 @@ async function runExpenseServiceTests() {
   // Expense: empty description
   await assert.rejects(
     async () => {
-      await createExpense(testCashierId, {
+      await createExpense(testCashierId, defaultOrgId, {
         expenseTypeId: "et-1",
         description: "   ",
         value: 100,
@@ -82,7 +84,7 @@ async function runExpenseServiceTests() {
   // Expense: invalid value (0 or negative)
   await assert.rejects(
     async () => {
-      await createExpense(testCashierId, {
+      await createExpense(testCashierId, defaultOrgId, {
         expenseTypeId: "et-1",
         description: "Zero value test",
         value: 0,
@@ -93,7 +95,7 @@ async function runExpenseServiceTests() {
 
   await assert.rejects(
     async () => {
-      await createExpense(testCashierId, {
+      await createExpense(testCashierId, defaultOrgId, {
         expenseTypeId: "et-1",
         description: "Negative value test",
         value: -50,
@@ -105,7 +107,7 @@ async function runExpenseServiceTests() {
   // Expense: invalid quantity (< 1 or float)
   await assert.rejects(
     async () => {
-      await createExpense(testCashierId, {
+      await createExpense(testCashierId, defaultOrgId, {
         expenseTypeId: "et-1",
         description: "Zero quantity test",
         quantity: 0,
@@ -117,7 +119,7 @@ async function runExpenseServiceTests() {
 
   await assert.rejects(
     async () => {
-      await createExpense(testCashierId, {
+      await createExpense(testCashierId, defaultOrgId, {
         expenseTypeId: "et-1",
         description: "Fractional quantity test",
         quantity: 1.5,
@@ -130,7 +132,7 @@ async function runExpenseServiceTests() {
   // Expense: invalid date
   await assert.rejects(
     async () => {
-      await createExpense(testCashierId, {
+      await createExpense(testCashierId, defaultOrgId, {
         expenseTypeId: "et-1",
         description: "Invalid date test",
         value: 50,
@@ -143,35 +145,35 @@ async function runExpenseServiceTests() {
   // Update Expense: invalid fields
   await assert.rejects(
     async () => {
-      await updateExpense("", "exp-1", { description: "New" });
+      await updateExpense("", defaultOrgId, "exp-1", { description: "New" });
     },
     /INVALID_USER_ID/
   );
 
   await assert.rejects(
     async () => {
-      await updateExpense(testCashierId, "", { description: "New" });
+      await updateExpense(testCashierId, defaultOrgId, "", { description: "New" });
     },
     /INVALID_EXPENSE_ID/
   );
 
   await assert.rejects(
     async () => {
-      await updateExpense(testCashierId, "exp-1", { description: "   " });
+      await updateExpense(testCashierId, defaultOrgId, "exp-1", { description: "   " });
     },
     /INVALID_DESCRIPTION/
   );
 
   await assert.rejects(
     async () => {
-      await updateExpense(testCashierId, "exp-1", { value: -10 });
+      await updateExpense(testCashierId, defaultOrgId, "exp-1", { value: -10 });
     },
     /INVALID_VALUE/
   );
 
   await assert.rejects(
     async () => {
-      await updateExpense(testCashierId, "exp-1", { quantity: 0 });
+      await updateExpense(testCashierId, defaultOrgId, "exp-1", { quantity: 0 });
     },
     /INVALID_QUANTITY/
   );
@@ -179,14 +181,14 @@ async function runExpenseServiceTests() {
   // Delete Expense: missing arguments
   await assert.rejects(
     async () => {
-      await deleteExpense("", "exp-1");
+      await deleteExpense("", defaultOrgId, "exp-1");
     },
     /INVALID_USER_ID/
   );
 
   await assert.rejects(
     async () => {
-      await deleteExpense(testCashierId, "");
+      await deleteExpense(testCashierId, defaultOrgId, "");
     },
     /INVALID_EXPENSE_ID/
   );
@@ -197,11 +199,14 @@ async function runExpenseServiceTests() {
   // STEP 2: Database Setup & Seed Default Expense Types
   // ─────────────────────────────────────────────────────────────────────────────
   console.log("\n📍 [Step 2/4] Setting up test users & seeding default expense types...");
+  const org = await ensureDefaultOrganization();
+  const orgId = org.id;
 
   const userAdmin = await prisma.user.upsert({
     where: { email: "admin-expenses-test@sushi.local" },
     update: { role: Role.OWNER, isActive: true },
     create: {
+      organizationId: orgId,
       email: "admin-expenses-test@sushi.local",
       name: "Expenses Test Admin",
       role: Role.OWNER,
@@ -213,6 +218,7 @@ async function runExpenseServiceTests() {
     where: { email: "cashier-expenses-test@sushi.local" },
     update: { role: Role.CASHIER, isActive: true },
     create: {
+      organizationId: orgId,
       email: "cashier-expenses-test@sushi.local",
       name: "Expenses Test Cashier",
       role: Role.CASHIER,
@@ -220,10 +226,10 @@ async function runExpenseServiceTests() {
     },
   });
 
-  const seededCount = await seedDefaultExpenseTypes();
+  const seededCount = await seedDefaultExpenseTypes(orgId);
   console.log(`  - Seeded default expense types (newly inserted: ${seededCount})`);
 
-  const allTypes = await listExpenseTypes();
+  const allTypes = await listExpenseTypes(orgId);
   assert(allTypes.length >= 20, "Should have at least 20 default expense types");
   for (const defaultName of DEFAULT_EXPENSE_TYPES) {
     const found = allTypes.find((t) => t.name === defaultName);
@@ -238,7 +244,7 @@ async function runExpenseServiceTests() {
   console.log("\n📍 [Step 3/4] Testing custom expense type creation & audit logs...");
 
   const uniqueCustomTypeName = `مصروف مخصص تجريبي ${Date.now()}`;
-  const customType = await createExpenseType(userAdmin.id, uniqueCustomTypeName);
+  const customType = await createExpenseType(userAdmin.id, orgId, uniqueCustomTypeName);
   assert.strictEqual(customType.name, uniqueCustomTypeName);
   assert.strictEqual(customType.isDefault, false);
   assert.strictEqual(customType.createdBy, userAdmin.id);
@@ -257,7 +263,7 @@ async function runExpenseServiceTests() {
   // Duplicate rejection
   await assert.rejects(
     async () => {
-      await createExpenseType(userAdmin.id, uniqueCustomTypeName);
+      await createExpenseType(userAdmin.id, orgId, uniqueCustomTypeName);
     },
     /DUPLICATE_NAME/
   );
@@ -270,7 +276,7 @@ async function runExpenseServiceTests() {
 
   // 1. Create Expense
   const testDate = "2026-08-26";
-  const createdExpense = await createExpense(userCashier.id, {
+  const createdExpense = await createExpense(userCashier.id, orgId, {
     expenseTypeId: customType.id,
     description: "شراء مستلزمات طارئة",
     quantity: 2,
@@ -296,11 +302,11 @@ async function runExpenseServiceTests() {
   assert.strictEqual(createAudit.userId, userCashier.id);
 
   // 2. Query & Filter Expenses
-  const fetchedById = await getExpenseById(createdExpense.id);
+  const fetchedById = await getExpenseById(orgId, createdExpense.id);
   assert(fetchedById, "getExpenseById must return the created expense");
   assert.strictEqual(fetchedById.id, createdExpense.id);
 
-  const listResult = await listExpenses({
+  const listResult = await listExpenses(orgId, {
     date: testDate,
     expenseTypeId: customType.id,
   });
@@ -310,13 +316,13 @@ async function runExpenseServiceTests() {
   assert(foundInList, "Created expense must appear in filtered list");
 
   // Search filter
-  const searchResult = await listExpenses({
+  const searchResult = await listExpenses(orgId, {
     search: "مستلزمات طارئة",
   });
   assert(searchResult.expenses.some((e) => e.id === createdExpense.id), "Search filter must match description");
 
   // 3. Update Expense
-  const updatedExpense = await updateExpense(userAdmin.id, createdExpense.id, {
+  const updatedExpense = await updateExpense(userAdmin.id, orgId, createdExpense.id, {
     description: "شراء مستلزمات معدلة",
     value: 200,
     quantity: 3,
@@ -337,11 +343,11 @@ async function runExpenseServiceTests() {
   assert.strictEqual(updateAudit.userId, userAdmin.id);
 
   // 4. Delete Expense
-  const deleteResult = await deleteExpense(userAdmin.id, createdExpense.id);
+  const deleteResult = await deleteExpense(userAdmin.id, orgId, createdExpense.id);
   assert.strictEqual(deleteResult.success, true);
   assert.strictEqual(deleteResult.id, createdExpense.id);
 
-  const deletedCheck = await getExpenseById(createdExpense.id);
+  const deletedCheck = await getExpenseById(orgId, createdExpense.id);
   assert.strictEqual(deletedCheck, null, "Expense should no longer exist after deletion");
 
   // Check audit for CANCEL / DELETE

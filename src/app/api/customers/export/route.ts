@@ -3,6 +3,7 @@ import { isResponse, requireApiRole, wrapApi } from "@/lib/api";
 import { listCustomers } from "@/services/customers";
 import type { CustomerSegment } from "@/lib/customers";
 import { generateCustomersExcelWorkbook } from "@/lib/customersExcel";
+import { getStoreSettings } from "@/services/storeSettings";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Phase 11 / CRM 2.0: Customer Export API Route
@@ -27,16 +28,21 @@ export async function GET(request: NextRequest) {
     const hasProblems =
       hasProblemsParam === "true" || hasProblemsParam === "1" ? true : undefined;
 
-    const result = await listCustomers({
-      page: 1,
-      limit: 5000,
-      search,
-      segment,
-      hasProblems,
-    });
+    const [result, settings] = await Promise.all([
+      listCustomers(user.organizationId, {
+        page: 1,
+        limit: 5000,
+        search,
+        segment,
+        hasProblems,
+      }),
+      getStoreSettings(user.organizationId),
+    ]);
 
     const buffer = await generateCustomersExcelWorkbook(result.customers, result.stats, {
       generatedBy: user.name || "مدير التشغيل",
+      storeName: settings.storeName,
+      currency: settings.currency,
       isAr: true,
     });
     const today = new Date().toISOString().split("T")[0];

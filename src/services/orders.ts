@@ -9,9 +9,11 @@ import {
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
+import { assertTenantScope } from "@/lib/auth";
 import {
   assertTransition,
   calculateOrderTotals,
+  calculatePlatformCommission,
   getStatusTimestampField,
 } from "@/lib/orderStateMachine";
 import { findOrCreateCustomer, type CustomerInput } from "./customers";
@@ -45,24 +47,28 @@ export interface OrderListFilters {
   offset?: number;
 }
 
-/** Generates clean auto-increment daily order number ORD-YYYYMMDD-XXXX with concurrency lock */
-async function generateOrderNumber(tx: Prisma.TransactionClient): Promise<string> {
+/** Generates clean auto-increment daily order number ORD-YYYYMMDD-XXXX with per-tenant concurrency lock */
+async function generateOrderNumber(
+  tx: Prisma.TransactionClient,
+  organizationId: string
+): Promise<string> {
   const now = new Date();
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
   const dateStr = `${year}${month}${day}`;
 
-  // Acquire transaction-scoped advisory lock to serialize order numbering per date
+  // Acquire transaction-scoped advisory lock per tenant + date
   try {
-    await tx.$executeRawUnsafe(`SELECT pg_advisory_xact_lock(hashtext('order_seq_${dateStr}'))`);
+    await tx.$executeRawUnsafe(`SELECT pg_advisory_xact_lock(hashtext('order_seq_${organizationId}_${dateStr}'))`);
   } catch {
     // If raw query fails in an environment without advisory locks, fallback continues safely
   }
 
-  // Find the highest sequence generated today
+  // Find the highest sequence generated today for this tenant
   const latestOrder = await tx.order.findFirst({
     where: {
+      organizationId,
       orderNumber: { startsWith: `ORD-${dateStr}-` },
     },
     orderBy: { orderNumber: "desc" },
@@ -84,13 +90,18 @@ async function generateOrderNumber(tx: Prisma.TransactionClient): Promise<string
 
 /**
  * Creates an order atomically within a single transaction, taking snapshot prices,
- * calculating financial totals, updating customer stats, handling discount rules,
- * and creating an audit log.
+ * calculating financial totals (tax & platform commission), updating customer stats,
+ * handling discount rules, and creating an audit log.
  */
 export async function createOrder(
-  actorUser: { id: string; role: Role },
+  actorUser: { id: string; role: Role; organizationId: string },
   input: CreateOrderInput
 ) {
+  const organizationId = actorUser.organizationId;
+  if (!organizationId) {
+    throw new Error("FORBIDDEN: Missing organization context");
+  }
+
   if (!input.items || input.items.length === 0) {
     throw new Error("EMPTY_ORDER: Order must have at least one product");
   }
@@ -105,11 +116,20 @@ export async function createOrder(
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       return await prisma.$transaction(async (tx) => {
-    // 1. Fetch products to get snapshot prices
+    // 1. Validate Brand, Platform, Settings, and Products within this tenant
+    const [brand, platform, storeSettings] = await Promise.all([
+      tx.brand.findUnique({ where: { id: input.brandId } }),
+      tx.platform.findUnique({ where: { id: input.platformId } }),
+      tx.storeSettings.findUnique({ where: { organizationId }, select: { taxRate: true } }),
+    ]);
+
+    assertTenantScope(brand?.organizationId, organizationId);
+    assertTenantScope(platform?.organizationId, organizationId);
+
     const productIds = input.items.map((i) => i.productId);
     const uniqueProductIds = Array.from(new Set(productIds));
     const products = await tx.product.findMany({
-      where: { id: { in: uniqueProductIds }, isActive: true },
+      where: { id: { in: uniqueProductIds }, organizationId, isActive: true },
     });
 
     if (products.length !== uniqueProductIds.length) {
@@ -118,20 +138,22 @@ export async function createOrder(
 
     const productMap = new Map(products.map((p) => [p.id, p]));
 
-    // 2. Fetch driver and zone for delivery fee calculations
+    // 2. Fetch driver and zone for delivery fee calculations (tenant-scoped)
     let driverType: DriverType | null = null;
     if (input.driverId) {
       const driver = await tx.deliveryDriver.findUnique({ where: { id: input.driverId } });
+      assertTenantScope(driver?.organizationId, organizationId);
       driverType = driver?.type ?? null;
     }
 
     let deliveryFee = 0;
     if (input.zoneId) {
       const zone = await tx.deliveryZone.findUnique({ where: { id: input.zoneId } });
+      assertTenantScope(zone?.organizationId, organizationId);
       deliveryFee = zone ? Number(zone.fee) : 0;
     }
 
-    // 3. Calculate order lines and totals
+    // 3. Calculate order lines, tax, and platform commission
     const preparedItems = input.items.map((item) => {
       const product = productMap.get(item.productId)!;
       const unitPrice = Number(product.price);
@@ -144,15 +166,26 @@ export async function createOrder(
       };
     });
 
-    const { subtotal, netDeliveryFee, total } = calculateOrderTotals({
+    const requestedDiscount = Math.max(0, input.discount ?? 0);
+    const taxRate = Number(storeSettings?.taxRate ?? 0);
+    const commissionRate = Number(platform?.commissionRate ?? 0);
+
+    const { subtotal, taxAmount, netDeliveryFee, total } = calculateOrderTotals({
       items: preparedItems.map((i) => ({ price: i.priceNum, quantity: i.quantity })),
-      discount: input.discount ?? 0,
+      discount: requestedDiscount,
       deliveryFee,
       driverType,
+      taxRate,
     });
 
-    // 4. Handle Customer
-    const customer = await findOrCreateCustomer(tx, input.customer);
+    const platformCommission = calculatePlatformCommission({
+      subtotal,
+      discount: requestedDiscount,
+      commissionRate,
+    });
+
+    // 4. Handle Customer (tenant-scoped)
+    const customer = await findOrCreateCustomer(tx, organizationId, input.customer);
     await tx.customer.update({
       where: { id: customer.id },
       data: { totalOrders: { increment: 1 }, lastOrderAt: new Date() },
@@ -162,7 +195,6 @@ export async function createOrder(
     let discountStatus: DiscountStatus = DiscountStatus.NONE;
     let discountApprovedBy: string | null = null;
     let discountRequestedBy: string | null = null;
-    const requestedDiscount = Math.max(0, input.discount ?? 0);
 
     if (requestedDiscount > 0) {
       if (!input.discountReason || !input.discountReason.trim()) {
@@ -178,9 +210,10 @@ export async function createOrder(
     }
 
     // 6. Create Order record
-    const orderNumber = await generateOrderNumber(tx);
+    const orderNumber = await generateOrderNumber(tx, organizationId);
     const order = await tx.order.create({
       data: {
+        organizationId,
         orderNumber,
         externalId: input.externalId?.trim() || null,
         platformId: input.platformId,
@@ -193,6 +226,8 @@ export async function createOrder(
         subtotal: new Prisma.Decimal(subtotal),
         discount: new Prisma.Decimal(requestedDiscount),
         deliveryFee: new Prisma.Decimal(netDeliveryFee),
+        taxAmount: new Prisma.Decimal(taxAmount),
+        platformCommission: new Prisma.Decimal(platformCommission),
         discountStatus,
         discountReason: requestedDiscount > 0 ? input.discountReason?.trim() || null : null,
         discountRequestedBy,
@@ -220,6 +255,7 @@ export async function createOrder(
 
     // 7. Atomic Audit Log
     await audit(tx, {
+      organizationId,
       userId: actorUser.id,
       action: "CREATE",
       entityType: "Order",
@@ -227,6 +263,8 @@ export async function createOrder(
       newValue: {
         orderNumber: order.orderNumber,
         total,
+        taxAmount,
+        platformCommission,
         status: order.status,
         discountStatus,
       },
@@ -238,7 +276,7 @@ export async function createOrder(
       const errorObj = err as { code?: string; message?: string };
       if (
         attempt < maxAttempts &&
-        (errorObj?.code === "P2002" || errorObj?.message?.includes("Order_orderNumber_key"))
+        (errorObj?.code === "P2002" || errorObj?.message?.includes("orderNumber_key"))
       ) {
         await new Promise((resolve) => setTimeout(resolve, Math.random() * 50 + 20));
         continue;
@@ -255,6 +293,7 @@ export async function createOrder(
  */
 export async function transitionOrderStatus(
   userId: string,
+  organizationId: string,
   orderId: string,
   toStatus: OrderStatus,
   cancelReason?: CancelReason | null
@@ -262,6 +301,7 @@ export async function transitionOrderStatus(
   return prisma.$transaction(async (tx) => {
     const current = await tx.order.findUnique({ where: { id: orderId } });
     if (!current) throw new Error("NOT_FOUND: Order not found");
+    assertTenantScope(current.organizationId, organizationId);
 
     assertTransition(current.status as OrderStatus, toStatus, cancelReason);
 
@@ -284,6 +324,7 @@ export async function transitionOrderStatus(
     });
 
     await audit(tx, {
+      organizationId,
       userId,
       action: toStatus === OrderStatus.CANCELLED ? "CANCEL" : "STATUS_CHANGE",
       entityType: "Order",
@@ -300,7 +341,7 @@ export async function transitionOrderStatus(
  * Decides on a pending discount request (APPROVED or REJECTED) by OWNER or MANAGER.
  */
 export async function decideDiscount(
-  actorUser: { id: string; role: Role },
+  actorUser: { id: string; role: Role; organizationId: string },
   orderId: string,
   decision: "APPROVED" | "REJECTED"
 ) {
@@ -311,6 +352,7 @@ export async function decideDiscount(
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({ where: { id: orderId } });
     if (!order) throw new Error("NOT_FOUND: Order not found");
+    assertTenantScope(order.organizationId, actorUser.organizationId);
     if (order.discountStatus !== DiscountStatus.PENDING) {
       throw new Error("INVALID_STATE: Order discount is not in pending state");
     }
@@ -332,6 +374,7 @@ export async function decideDiscount(
     });
 
     await audit(tx, {
+      organizationId: actorUser.organizationId,
       userId: actorUser.id,
       action: decision === "APPROVED" ? "DISCOUNT_APPROVE" : "DISCOUNT_REJECT",
       entityType: "Order",
@@ -348,7 +391,7 @@ export async function decideDiscount(
  * Requests or directly applies a discount on an active order.
  */
 export async function requestDiscount(
-  actorUser: { id: string; role: Role },
+  actorUser: { id: string; role: Role; organizationId: string },
   orderId: string,
   amount: number,
   reason: string
@@ -361,8 +404,12 @@ export async function requestDiscount(
   }
 
   return prisma.$transaction(async (tx) => {
-    const order = await tx.order.findUnique({ where: { id: orderId } });
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      include: { platform: { select: { commissionRate: true } } },
+    });
     if (!order) throw new Error("NOT_FOUND: Order not found");
+    assertTenantScope(order.organizationId, actorUser.organizationId);
     if (order.status === OrderStatus.CANCELLED || order.status === OrderStatus.DELIVERED) {
       throw new Error("TERMINAL_STATUS: Cannot request discount on completed or cancelled order");
     }
@@ -372,10 +419,30 @@ export async function requestDiscount(
     const discountApprovedBy = isDirectApproval ? actorUser.id : null;
     const discountRequestedBy = isDirectApproval ? null : actorUser.id;
 
+    const settings = await tx.storeSettings.findUnique({
+      where: { organizationId: actorUser.organizationId },
+      select: { taxRate: true },
+    });
+    const subtotalNum = Number(order.subtotal);
+    const taxRate = Number(settings?.taxRate ?? 0);
+    const commissionRate = Number(order.platform?.commissionRate ?? 0);
+    const { taxAmount } = calculateOrderTotals({
+      items: [{ price: subtotalNum, quantity: 1 }],
+      discount: amount,
+      taxRate,
+    });
+    const platformCommission = calculatePlatformCommission({
+      subtotal: subtotalNum,
+      discount: amount,
+      commissionRate,
+    });
+
     const updated = await tx.order.update({
       where: { id: orderId },
       data: {
         discount: new Prisma.Decimal(amount),
+        taxAmount: new Prisma.Decimal(taxAmount),
+        platformCommission: new Prisma.Decimal(platformCommission),
         discountReason: reason.trim(),
         discountStatus,
         discountRequestedBy,
@@ -390,6 +457,7 @@ export async function requestDiscount(
     });
 
     await audit(tx, {
+      organizationId: actorUser.organizationId,
       userId: actorUser.id,
       action: isDirectApproval ? "DISCOUNT_APPROVE" : "DISCOUNT_REQUEST",
       entityType: "Order",
@@ -405,12 +473,12 @@ export async function requestDiscount(
 /**
  * Lists orders with flexible filtering and pagination.
  */
-export async function listOrders(filters: OrderListFilters = {}) {
-  const where: Prisma.OrderWhereInput = {};
+export async function listOrders(organizationId: string, filters: OrderListFilters = {}) {
+  const where: Prisma.OrderWhereInput = { organizationId };
   if (filters.status) where.status = filters.status;
   if (filters.brandId) where.brandId = filters.brandId;
   if (filters.platformId) where.platformId = filters.platformId;
-  
+
   if (filters.date) {
     const parts = filters.date.split("-").map(Number);
     if (parts.length === 3 && !parts.some(isNaN)) {
@@ -444,8 +512,8 @@ export async function listOrders(filters: OrderListFilters = {}) {
     take: filters.limit ?? 50,
     skip: filters.offset ?? 0,
     include: {
-      brand: { select: { id: true, name: true } },
-      platform: { select: { id: true, name: true } },
+      brand: { select: { id: true, name: true, hexColor: true, badgeLabel: true } },
+      platform: { select: { id: true, name: true, hexColor: true } },
       customer: { select: { id: true, name: true, phone: true, address: true } },
       driver: { select: { id: true, name: true, type: true } },
       zone: { select: { id: true, name: true, fee: true } },
@@ -457,11 +525,11 @@ export async function listOrders(filters: OrderListFilters = {}) {
 }
 
 /**
- * Fetches complete order details including all relational metadata.
+ * Fetches complete order details including all relational metadata (tenant-scoped).
  */
-export async function getOrderById(orderId: string) {
-  return prisma.order.findUnique({
-    where: { id: orderId },
+export async function getOrderById(organizationId: string, orderId: string) {
+  return prisma.order.findFirst({
+    where: { id: orderId, organizationId },
     include: {
       brand: true,
       platform: true,
@@ -525,10 +593,17 @@ export interface DashboardOverview {
 /**
  * Fetches centralized live operational KPIs and overview metrics for the main dashboard.
  */
-export async function getDashboardOverview(userId: string, role: Role): Promise<DashboardOverview> {
-  // 1. Locate active open shift
+export async function getDashboardOverview(
+  organizationId: string,
+  userId: string,
+  role: Role
+): Promise<DashboardOverview> {
+  // 1. Locate active open shift within organization
   let activeShift = await prisma.shift.findFirst({
-    where: role === "CASHIER" ? { cashierId: userId, closedAt: null } : { closedAt: null },
+    where:
+      role === "CASHIER"
+        ? { organizationId, cashierId: userId, closedAt: null }
+        : { organizationId, closedAt: null },
     orderBy: { openedAt: "desc" },
     include: {
       cashier: { select: { id: true, name: true, role: true } },
@@ -537,7 +612,7 @@ export async function getDashboardOverview(userId: string, role: Role): Promise<
 
   if (!activeShift && role === "CASHIER") {
     activeShift = await prisma.shift.findFirst({
-      where: { closedAt: null },
+      where: { organizationId, closedAt: null },
       orderBy: { openedAt: "desc" },
       include: {
         cashier: { select: { id: true, name: true, role: true } },
@@ -553,7 +628,7 @@ export async function getDashboardOverview(userId: string, role: Role): Promise<
     ? { gte: activeShift.openedAt }
     : { gte: todayStart };
 
-  // 3. Parallel fetch of required datasets
+  // 3. Parallel fetch of required datasets (strictly tenant-scoped)
   const [
     ordersInPeriod,
     expensesInPeriod,
@@ -562,7 +637,7 @@ export async function getDashboardOverview(userId: string, role: Role): Promise<
     platforms,
   ] = await Promise.all([
     prisma.order.findMany({
-      where: { createdAt: timeFilter },
+      where: { organizationId, createdAt: timeFilter },
       select: {
         id: true,
         status: true,
@@ -570,6 +645,7 @@ export async function getDashboardOverview(userId: string, role: Role): Promise<
         subtotal: true,
         discount: true,
         discountStatus: true,
+        taxAmount: true,
         deliveryFee: true,
         brandId: true,
         platformId: true,
@@ -577,6 +653,7 @@ export async function getDashboardOverview(userId: string, role: Role): Promise<
     }),
     prisma.expense.findMany({
       where: {
+        organizationId,
         OR: [
           { createdAt: timeFilter },
           { date: timeFilter },
@@ -588,6 +665,7 @@ export async function getDashboardOverview(userId: string, role: Role): Promise<
       },
     }),
     prisma.order.findMany({
+      where: { organizationId },
       orderBy: { createdAt: "desc" },
       take: 10,
       include: {
@@ -598,12 +676,12 @@ export async function getDashboardOverview(userId: string, role: Role): Promise<
       },
     }),
     prisma.brand.findMany({
-      where: { isActive: true },
+      where: { organizationId, isActive: true },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
     prisma.platform.findMany({
-      where: { isActive: true },
+      where: { organizationId, isActive: true },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
@@ -635,8 +713,9 @@ export async function getDashboardOverview(userId: string, role: Role): Promise<
     if (o.status !== "CANCELLED") {
       const subtotal = Number(o.subtotal);
       const discount = o.discountStatus === "REJECTED" ? 0 : Number(o.discount);
+      const taxAmount = Number(o.taxAmount ?? 0);
       const fee = Number(o.deliveryFee);
-      const total = Math.max(0, subtotal - discount + fee);
+      const total = Math.max(0, subtotal - discount + taxAmount + fee);
 
       totalRevenue += total;
       if (o.paymentMethod === "CASH") totalCash += total;
@@ -662,8 +741,9 @@ export async function getDashboardOverview(userId: string, role: Role): Promise<
   const recentOrders = recentOrdersRaw.map((o) => {
     const subtotal = Number(o.subtotal);
     const discount = o.discountStatus === "REJECTED" ? 0 : Number(o.discount);
+    const taxAmount = Number(o.taxAmount ?? 0);
     const fee = Number(o.deliveryFee);
-    const total = Math.max(0, subtotal - discount + fee);
+    const total = Math.max(0, subtotal - discount + taxAmount + fee);
 
     return {
       id: o.id,
@@ -688,17 +768,18 @@ export async function getDashboardOverview(userId: string, role: Role): Promise<
 
     const [yesterdayOrders, activeUsersCount, activeDriversCount] = await Promise.all([
       prisma.order.findMany({
-        where: { createdAt: { gte: yesterdayStart, lt: yesterdayEnd } },
+        where: { organizationId, createdAt: { gte: yesterdayStart, lt: yesterdayEnd } },
         select: {
           status: true,
           subtotal: true,
           discount: true,
           discountStatus: true,
+          taxAmount: true,
           deliveryFee: true,
         },
       }),
-      prisma.user.count({ where: { isActive: true } }),
-      prisma.deliveryDriver.count({ where: { isActive: true } }),
+      prisma.user.count({ where: { organizationId, isActive: true } }),
+      prisma.deliveryDriver.count({ where: { organizationId, isActive: true } }),
     ]);
 
     let yesterdayRevenue = 0;
@@ -710,8 +791,9 @@ export async function getDashboardOverview(userId: string, role: Role): Promise<
       } else {
         const subtotal = Number(o.subtotal);
         const discount = o.discountStatus === "REJECTED" ? 0 : Number(o.discount);
+        const taxAmount = Number(o.taxAmount ?? 0);
         const fee = Number(o.deliveryFee);
-        yesterdayRevenue += Math.max(0, subtotal - discount + fee);
+        yesterdayRevenue += Math.max(0, subtotal - discount + taxAmount + fee);
       }
     }
 
@@ -794,14 +876,16 @@ export interface KitchenOrder {
 }
 
 /**
- * Lists active kitchen orders with strict zero-financial and zero-contact data sanitization.
- * Only orders in CONFIRMED, PREPARING (and optionally recent READY) are returned.
+ * Lists active kitchen orders with strict zero-financial and zero-contact data sanitization (tenant-scoped).
  */
-export async function listKitchenOrders(options: {
-  brandId?: string;
-  includeReady?: boolean;
-} = {}): Promise<KitchenOrder[]> {
-  const where: Prisma.OrderWhereInput = {};
+export async function listKitchenOrders(
+  organizationId: string,
+  options: {
+    brandId?: string;
+    includeReady?: boolean;
+  } = {}
+): Promise<KitchenOrder[]> {
+  const where: Prisma.OrderWhereInput = { organizationId };
 
   if (options.brandId) {
     where.brandId = options.brandId;

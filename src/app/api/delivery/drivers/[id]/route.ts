@@ -20,7 +20,7 @@ export async function PATCH(
 
     const { id } = await params;
     const body = updateDriverSchema.parse(await request.json());
-    const updated = await updateDeliveryDriver(user.id, id, body);
+    const updated = await updateDeliveryDriver(user.id, user.organizationId, id, body);
     return NextResponse.json(updated);
   });
 }

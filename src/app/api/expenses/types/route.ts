@@ -12,7 +12,7 @@ export async function GET() {
     const user = await requireApiRole("OWNER", "MANAGER", "CASHIER");
     if (isResponse(user)) return user;
 
-    const types = await listExpenseTypes();
+    const types = await listExpenseTypes(user.organizationId);
     return NextResponse.json({ types });
   });
 }
@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
     if (isResponse(user)) return user;
 
     const body = createExpenseTypeSchema.parse(await request.json());
-    const type = await createExpenseType(user.id, body.name);
+    const type = await createExpenseType(user.id, user.organizationId, body.name);
     return NextResponse.json(type, { status: 201 });
   });
 }

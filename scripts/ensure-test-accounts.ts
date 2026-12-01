@@ -4,6 +4,7 @@ dotenv.config({ path: ".env.test" });
 
 import { prisma } from "../src/lib/prisma";
 import { createAdminClient } from "../src/lib/supabase/admin";
+import { ensureDefaultOrganization } from "../src/services/organization";
 import { Role } from "@prisma/client";
 
 export const TEST_CREDENTIALS = {
@@ -28,6 +29,7 @@ export const TEST_CREDENTIALS = {
 };
 
 export async function ensureTestAccounts() {
+  const org = await ensureDefaultOrganization();
   const admin = createAdminClient();
   if (!admin) {
     throw new Error("Supabase admin client could not be initialized. Check NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.");
@@ -76,12 +78,14 @@ export async function ensureTestAccounts() {
     await prisma.user.upsert({
       where: { email: acc.email.toLowerCase() },
       create: {
+        organizationId: org.id,
         email: acc.email.toLowerCase(),
         name: acc.name,
         role: acc.role,
         isActive: true,
       },
       update: {
+        organizationId: org.id,
         name: acc.name,
         role: acc.role,
         isActive: true,

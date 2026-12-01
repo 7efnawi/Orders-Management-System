@@ -18,7 +18,7 @@ export default async function CustomerProfilePage({
     redirect("/");
   }
 
-  const customer = await getCustomerProfile(id);
+  const customer = await getCustomerProfile(user.organizationId, id);
   if (!customer) {
     notFound();
   }

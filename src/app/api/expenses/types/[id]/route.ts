@@ -17,7 +17,7 @@ export async function PATCH(
 
     const { id } = await params;
     const body = updateExpenseTypeSchema.parse(await request.json());
-    const updated = await updateExpenseType(user.id, id, body.name);
+    const updated = await updateExpenseType(user.id, user.organizationId, id, body.name);
 
     return NextResponse.json({ type: updated });
   });
@@ -33,7 +33,7 @@ export async function DELETE(
 
     const { id } = await params;
     try {
-      const result = await deleteExpenseType(user.id, id);
+      const result = await deleteExpenseType(user.id, user.organizationId, id);
       return NextResponse.json(result);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "";

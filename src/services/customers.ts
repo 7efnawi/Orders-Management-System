@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
+import { assertTenantScope } from "@/lib/auth";
 import {
   determineLoyaltyTier,
   calculateCustomerStats,
@@ -96,12 +97,21 @@ export interface CustomerProfileResult {
  * Finds existing customer by unique phone or creates a new one.
  * If customer exists and new address/name/notes are supplied, updates them.
  */
-export async function findOrCreateCustomer(tx: Tx, input: CustomerInput) {
+export async function findOrCreateCustomer(
+  tx: Tx,
+  organizationId: string,
+  input: CustomerInput
+) {
   const cleanPhone = input.phone.trim();
   const cleanName = input.name.trim();
 
   const existing = await tx.customer.findUnique({
-    where: { phone: cleanPhone },
+    where: {
+      organizationId_phone: {
+        organizationId,
+        phone: cleanPhone,
+      },
+    },
   });
 
   if (existing) {
@@ -132,6 +142,7 @@ export async function findOrCreateCustomer(tx: Tx, input: CustomerInput) {
 
   return tx.customer.create({
     data: {
+      organizationId,
       name: cleanName,
       phone: cleanPhone,
       address: input.address?.trim() || null,
@@ -145,10 +156,13 @@ export async function findOrCreateCustomer(tx: Tx, input: CustomerInput) {
  * Searches customers by phone prefix (returns up to 10 recent matching records)
  * enriched with POS CRM customer insights (segment, favorite products, lifetime spent).
  */
-export async function searchCustomersByPhone(prefix: string) {
+export async function searchCustomersByPhone(organizationId: string, prefix: string) {
   if (!prefix || prefix.trim().length < 3) return [];
   const customers = await prisma.customer.findMany({
-    where: { phone: { startsWith: prefix.trim() } },
+    where: {
+      organizationId,
+      phone: { startsWith: prefix.trim() },
+    },
     take: 10,
     orderBy: { lastOrderAt: "desc" },
     include: {
@@ -204,6 +218,7 @@ export async function searchCustomersByPhone(prefix: string) {
  * and returns customer directory list with executive KPIs.
  */
 export async function listCustomers(
+  organizationId: string,
   params: ListCustomersParams = {}
 ): Promise<CustomerListResult> {
   const page = Math.max(1, Number(params.page) || 1);
@@ -216,6 +231,7 @@ export async function listCustomers(
   const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
 
   const where: Prisma.CustomerWhereInput = {
+    organizationId,
     isActive: true,
   };
 
@@ -303,15 +319,16 @@ export async function listCustomers(
       },
     }),
     prisma.customer.count({ where }),
-    prisma.customer.count({ where: { isActive: true } }),
+    prisma.customer.count({ where: { organizationId, isActive: true } }),
     prisma.customer.count({
-      where: { isActive: true, createdAt: { gte: startOfMonth } },
+      where: { organizationId, isActive: true, createdAt: { gte: startOfMonth } },
     }),
     prisma.customer.count({
-      where: { isActive: true, totalOrders: { gte: 5 } },
+      where: { organizationId, isActive: true, totalOrders: { gte: 5 } },
     }),
     prisma.customer.count({
       where: {
+        organizationId,
         isActive: true,
         totalOrders: { gte: 3, lt: 15 },
         lastOrderAt: { gte: sixtyDaysAgo, lt: thirtyDaysAgo },
@@ -321,9 +338,11 @@ export async function listCustomers(
       _sum: {
         subtotal: true,
         discount: true,
+        taxAmount: true,
         deliveryFee: true,
       },
       where: {
+        organizationId,
         status: { not: "CANCELLED" },
       },
     }),
@@ -413,10 +432,11 @@ export async function listCustomers(
  * problem orders summary, loyalty metrics, segment, and favorite products.
  */
 export async function getCustomerProfile(
+  organizationId: string,
   id: string
 ): Promise<CustomerProfileResult | null> {
-  const customer = await prisma.customer.findUnique({
-    where: { id },
+  const customer = await prisma.customer.findFirst({
+    where: { id, organizationId },
     include: {
       orders: {
         orderBy: { createdAt: "desc" },
@@ -478,6 +498,7 @@ export async function getCustomerProfile(
  * and records an entry in the immutable AuditLog.
  */
 export async function updateCustomer(
+  organizationId: string,
   id: string,
   input: { name?: string; address?: string | null; notes?: string | null },
   actorId: string
@@ -489,6 +510,7 @@ export async function updateCustomer(
     if (!existing) {
       throw new Error("NOT_FOUND: Customer not found");
     }
+    assertTenantScope(existing.organizationId, organizationId);
 
     const data: Prisma.CustomerUpdateInput = {};
     if (input.name !== undefined && input.name.trim().length > 0) {
@@ -507,6 +529,7 @@ export async function updateCustomer(
     });
 
     await audit(tx, {
+      organizationId,
       userId: actorId,
       action: "UPDATE",
       entityType: "Customer",
@@ -531,9 +554,10 @@ export async function updateCustomer(
  * Updates customer notes specifically in transaction with audit logging.
  */
 export async function updateCustomerNotes(
+  organizationId: string,
   id: string,
   notes: string,
   actorId: string
 ) {
-  return updateCustomer(id, { notes }, actorId);
+  return updateCustomer(organizationId, id, { notes }, actorId);
 }

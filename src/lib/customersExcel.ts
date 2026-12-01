@@ -8,6 +8,8 @@ import type { CustomerListItem, CustomerListStats } from "@/services/customers";
 
 export interface GenerateCustomersExcelOptions {
   generatedBy?: string;
+  storeName?: string;
+  currency?: string;
   isAr?: boolean;
 }
 
@@ -86,6 +88,7 @@ export async function generateCustomersExcelWorkbook(
 ): Promise<Buffer> {
   const isAr = options.isAr !== false; // default true
   const generatedBy = options.generatedBy || (isAr ? "مدير التشغيل" : "Operations Manager");
+  const currencyLabel = options.currency?.trim() || (isAr ? "ج.م" : "EGP");
 
   const WorkbookClass = (ExcelJS as any).Workbook || (ExcelJS as any).default?.Workbook || ExcelJS;
   const workbook = new WorkbookClass();
@@ -125,9 +128,10 @@ export async function generateCustomersExcelWorkbook(
   // ── ROW 1: EXECUTIVE TITLE BANNER ──────────────────────────────────────────
   worksheet.mergeCells("A1:L1");
   const titleCell = worksheet.getCell("A1");
+  const storeTitle = options.storeName?.trim() || (isAr ? "نظام إدارة الطلبات" : "Order Control System");
   titleCell.value = isAr
-    ? "تقرير دليل وتحليل بيانات العملاء — عمليات دارك كيتشن سوشي"
-    : "Customer Directory & CRM Intelligence Report — Dark Kitchen Sushi Operations";
+    ? `تقرير دليل وتحليل بيانات العملاء — ${storeTitle}`
+    : `Customer Directory & CRM Intelligence Report — ${storeTitle}`;
   titleCell.font = { name: "Segoe UI", size: 14, bold: true, color: { argb: "FFFFFFFF" } };
   titleCell.fill = {
     type: "pattern",
@@ -214,12 +218,12 @@ export async function generateCustomersExcelWorkbook(
     {
       cols: ["I", "J"],
       label: isAr ? "متوسط الإنفاق للعميل" : "Avg Spent per Customer",
-      value: `${effectiveAvgSpent.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${isAr ? "ج.م" : "EGP"}`,
+      value: `${effectiveAvgSpent.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currencyLabel}`,
     },
     {
       cols: ["K", "L"],
       label: isAr ? "إجمالي الإنفاق المحقق" : "Total Revenue Realized",
-      value: `${totalSpentSum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${isAr ? "ج.م" : "EGP"}`,
+      value: `${totalSpentSum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currencyLabel}`,
     },
   ];
 

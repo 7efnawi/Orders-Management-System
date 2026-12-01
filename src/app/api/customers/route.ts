@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
     }
 
     const query = customerQuerySchema.parse(rawParams);
-    const result = await listCustomers(query);
+    const result = await listCustomers(user.organizationId, query);
 
     return NextResponse.json(result);
   });

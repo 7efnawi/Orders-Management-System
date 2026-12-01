@@ -26,7 +26,7 @@ export async function POST(
       // Body is optional
     }
 
-    const shift = await reopenShift(user.id, id, reason);
+    const shift = await reopenShift(user.id, user.organizationId, id, reason);
     return NextResponse.json({ shift });
   });
 }

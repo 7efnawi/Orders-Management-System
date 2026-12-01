@@ -20,7 +20,7 @@ export async function GET(
     if (isResponse(user)) return user;
 
     const { id } = await params;
-    const expense = await getExpenseById(id);
+    const expense = await getExpenseById(user.organizationId, id);
     if (!expense) {
       return apiError("NOT_FOUND", "Expense not found", 404);
     }
@@ -39,7 +39,7 @@ export async function PATCH(
 
     const { id } = await params;
     const body = updateExpenseSchema.parse(await request.json());
-    const updated = await updateExpense(user.id, id, body);
+    const updated = await updateExpense(user.id, user.organizationId, id, body);
     return NextResponse.json(updated);
   });
 }
@@ -53,7 +53,7 @@ export async function DELETE(
     if (isResponse(user)) return user;
 
     const { id } = await params;
-    const result = await deleteExpense(user.id, id);
+    const result = await deleteExpense(user.id, user.organizationId, id);
     return NextResponse.json(result);
   });
 }

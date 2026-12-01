@@ -13,6 +13,7 @@ import {
   listExpenses,
   getExpenseById,
 } from "../src/services/expenses";
+import { ensureDefaultOrganization } from "../src/services/organization";
 
 console.log("================================================================================");
 console.log("🚀 STARTING PHASE 6 AUTOMATED VERIFICATION & EXPENSE SUBSYSTEM VALIDATION");
@@ -23,11 +24,14 @@ async function runPhase6Verification() {
   // STEP 1: Check or Seed Lookup Users (Owner, Cashier) & Cleanup Previous Runs
   // ─────────────────────────────────────────────────────────────────────────────
   console.log("📍 [Step 1/6] Checking & seeding test users and cleaning previous test runs...");
+  const org = await ensureDefaultOrganization();
+  const orgId = org.id;
 
   const ownerUser = await prisma.user.upsert({
     where: { email: "owner-verify-phase6@sushi.local" },
     update: { role: Role.OWNER, isActive: true },
     create: {
+      organizationId: orgId,
       email: "owner-verify-phase6@sushi.local",
       name: "Phase 6 Verification Owner",
       role: Role.OWNER,
@@ -39,6 +43,7 @@ async function runPhase6Verification() {
     where: { email: "cashier-verify-phase6@sushi.local" },
     update: { role: Role.CASHIER, isActive: true },
     create: {
+      organizationId: orgId,
       email: "cashier-verify-phase6@sushi.local",
       name: "Phase 6 Verification Cashier",
       role: Role.CASHIER,
@@ -54,6 +59,7 @@ async function runPhase6Verification() {
   ];
   const existingExpenses = await prisma.expense.findMany({
     where: {
+      organizationId: orgId,
       description: { in: testDescriptions },
     },
     select: { id: true },
@@ -71,7 +77,7 @@ async function runPhase6Verification() {
 
   const customTypeName = "صيانة أجهزة كمبيوتر";
   const existingCustomType = await prisma.expenseType.findUnique({
-    where: { name: customTypeName },
+    where: { organizationId_name: { organizationId: orgId, name: customTypeName } },
   });
   if (existingCustomType) {
     // Delete any dependent expenses and audit logs
@@ -104,8 +110,8 @@ async function runPhase6Verification() {
   // ─────────────────────────────────────────────────────────────────────────────
   console.log("\n📍 [Step 2/6] Verifying standard 20 preset expense categories...");
 
-  const newlySeeded = await seedDefaultExpenseTypes();
-  const allTypes = await listExpenseTypes();
+  const newlySeeded = await seedDefaultExpenseTypes(orgId);
+  const allTypes = await listExpenseTypes(orgId);
 
   assert.ok(allTypes.length >= 20, `Expected at least 20 expense categories, found ${allTypes.length}`);
 
@@ -122,7 +128,7 @@ async function runPhase6Verification() {
   // ─────────────────────────────────────────────────────────────────────────────
   console.log("\n📍 [Step 3/6] Owner creating custom expense type ('صيانة أجهزة كمبيوتر') & verifying audit...");
 
-  const customType = await createExpenseType(ownerUser.id, customTypeName);
+  const customType = await createExpenseType(ownerUser.id, orgId, customTypeName);
 
   assert.ok(customType.id, "Custom expense type ID must be generated");
   assert.strictEqual(customType.name, customTypeName, "Custom type name must match");
@@ -162,7 +168,7 @@ async function runPhase6Verification() {
   const todayStr = new Date().toISOString().split("T")[0];
 
   // Record Expense 1
-  const expense1 = await createExpense(cashierUser.id, {
+  const expense1 = await createExpense(cashierUser.id, orgId, {
     expenseTypeId: electricityType.id,
     description: "فاتورة كهرباء شهر 8",
     quantity: 1,
@@ -194,7 +200,7 @@ async function runPhase6Verification() {
   assert.strictEqual(exp1AuditVal.quantity, 1);
 
   // Record Expense 2
-  const expense2 = await createExpense(cashierUser.id, {
+  const expense2 = await createExpense(cashierUser.id, orgId, {
     expenseTypeId: drinksType.id,
     description: "شاي وقهوة للمطبخ",
     quantity: 2,
@@ -234,14 +240,14 @@ async function runPhase6Verification() {
   console.log("\n📍 [Step 5/6] Testing listExpenses with date, category, search filters & aggregation...");
 
   // 1. Filter by Date
-  const dateFiltered = await listExpenses({ date: todayStr });
+  const dateFiltered = await listExpenses(orgId, { date: todayStr });
   assert.ok(dateFiltered.totalCount >= 2, "Date filter should return at least 2 expenses");
   assert.ok(dateFiltered.totalAmount >= 1620, "Total amount for date should be at least 1620 (1500 + 120)");
   assert.ok(dateFiltered.expenses.some((e) => e.id === expense1.id), "Expense 1 must be present in date filter");
   assert.ok(dateFiltered.expenses.some((e) => e.id === expense2.id), "Expense 2 must be present in date filter");
 
   // 2. Filter by Category ('كهرباء')
-  const categoryFiltered = await listExpenses({
+  const categoryFiltered = await listExpenses(orgId, {
     date: todayStr,
     expenseTypeId: electricityType.id,
   });
@@ -250,7 +256,7 @@ async function runPhase6Verification() {
   assert.strictEqual(categoryFiltered.expenses[0].id, expense1.id);
 
   // 3. Search Filter ('شاي وقهوة')
-  const searchFiltered = await listExpenses({
+  const searchFiltered = await listExpenses(orgId, {
     search: "شاي وقهوة",
   });
   assert.ok(searchFiltered.totalCount >= 1, "Search filter must return at least 1 matching expense");
@@ -258,7 +264,7 @@ async function runPhase6Verification() {
   assert.ok(foundSearch, "Expense 2 must be returned by search query 'شاي وقهوة'");
 
   // 4. Combined Filter (Category + Search mismatch check)
-  const noMatchFiltered = await listExpenses({
+  const noMatchFiltered = await listExpenses(orgId, {
     expenseTypeId: electricityType.id,
     search: "مشروبات غير موجودة",
   });
@@ -276,7 +282,7 @@ async function runPhase6Verification() {
   console.log("\n📍 [Step 6/6] Owner updates Expense 2 (value: 150) and deletes it with AuditLog verification...");
 
   // Update Expense 2: value 120 -> 150
-  const updatedExp2 = await updateExpense(ownerUser.id, expense2.id, {
+  const updatedExp2 = await updateExpense(ownerUser.id, orgId, expense2.id, {
     value: 150,
   });
 
@@ -304,12 +310,12 @@ async function runPhase6Verification() {
   console.log(`✓ AuditLog UPDATE verified: oldValue = 120, newValue = 150 (by Owner)`);
 
   // Delete Expense 2
-  const deleteRes = await deleteExpense(ownerUser.id, expense2.id);
+  const deleteRes = await deleteExpense(ownerUser.id, orgId, expense2.id);
   assert.strictEqual(deleteRes.success, true);
   assert.strictEqual(deleteRes.id, expense2.id);
 
   // Verify deletion from DB
-  const exp2AfterDelete = await getExpenseById(expense2.id);
+  const exp2AfterDelete = await getExpenseById(orgId, expense2.id);
   assert.strictEqual(exp2AfterDelete, null, "Expense 2 must no longer exist in the database");
 
   // Verify AuditLog for CANCEL

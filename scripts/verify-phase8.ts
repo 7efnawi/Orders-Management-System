@@ -13,12 +13,15 @@ import { getReportsData } from "../src/services/reports";
 import { createOrder, transitionOrderStatus, decideDiscount } from "../src/services/orders";
 import { openShift, closeShift } from "../src/services/closing";
 import { createExpense, listExpenseTypes } from "../src/services/expenses";
+import { ensureDefaultOrganization } from "../src/services/organization";
 
 console.log("================================================================================");
 console.log("🚀 STARTING PHASE 8 AUTOMATED VERIFICATION & REPORTS SUBSYSTEM VALIDATION");
 console.log("================================================================================\n");
 
 async function runPhase8Verification() {
+  const org = await ensureDefaultOrganization();
+  const orgId = org.id;
   const testManagerEmail = "manager-verify-phase8@sushi.local";
   const testCashierEmail = "cashier-verify-phase8@sushi.local";
   const testBrandName = "Phase 8 Verification Brand";
@@ -36,6 +39,7 @@ async function runPhase8Verification() {
     where: { email: testManagerEmail },
     update: { role: Role.MANAGER, isActive: true },
     create: {
+      organizationId: orgId,
       email: testManagerEmail,
       name: "Phase 8 Verification Manager",
       role: Role.MANAGER,
@@ -47,6 +51,7 @@ async function runPhase8Verification() {
     where: { email: testCashierEmail },
     update: { role: Role.CASHIER, isActive: true },
     create: {
+      organizationId: orgId,
       email: testCashierEmail,
       name: "Phase 8 Verification Cashier",
       role: Role.CASHIER,
@@ -57,6 +62,7 @@ async function runPhase8Verification() {
   // Clean any prior test data
   const oldOrders = await prisma.order.findMany({
     where: {
+      organizationId: orgId,
       OR: [
         { brand: { name: testBrandName } },
         { platform: { name: testPlatformName } },
@@ -87,54 +93,54 @@ async function runPhase8Verification() {
   }
 
   const brand = await prisma.brand.upsert({
-    where: { name: testBrandName },
+    where: { organizationId_name: { organizationId: orgId, name: testBrandName } },
     update: { isActive: true },
-    create: { name: testBrandName, isActive: true },
+    create: { organizationId: orgId, name: testBrandName, isActive: true },
   });
 
   const category = await prisma.category.upsert({
     where: { id: "cat-verify-phase8" },
     update: { name: testCategoryName, brandId: brand.id, isActive: true },
-    create: { id: "cat-verify-phase8", name: testCategoryName, brandId: brand.id, isActive: true },
+    create: { id: "cat-verify-phase8", organizationId: orgId, name: testCategoryName, brandId: brand.id, isActive: true },
   });
 
   const product1 = await prisma.product.upsert({
     where: { id: "prod-verify-phase8-1" },
     update: { price: 100, categoryId: category.id, isActive: true },
-    create: { id: "prod-verify-phase8-1", name: "Phase 8 Salmon Deluxe", price: 100, categoryId: category.id, isActive: true },
+    create: { id: "prod-verify-phase8-1", organizationId: orgId, name: "Phase 8 Salmon Deluxe", price: 100, categoryId: category.id, isActive: true },
   });
 
   const product2 = await prisma.product.upsert({
     where: { id: "prod-verify-phase8-2" },
     update: { price: 50, categoryId: category.id, isActive: true },
-    create: { id: "prod-verify-phase8-2", name: "Phase 8 Shrimp Crunch", price: 50, categoryId: category.id, isActive: true },
+    create: { id: "prod-verify-phase8-2", organizationId: orgId, name: "Phase 8 Shrimp Crunch", price: 50, categoryId: category.id, isActive: true },
   });
 
   const product3 = await prisma.product.upsert({
     where: { id: "prod-verify-phase8-3" },
     update: { price: 80, categoryId: category.id, isActive: true },
-    create: { id: "prod-verify-phase8-3", name: "Phase 8 Tuna Nigiri", price: 80, categoryId: category.id, isActive: true },
+    create: { id: "prod-verify-phase8-3", organizationId: orgId, name: "Phase 8 Tuna Nigiri", price: 80, categoryId: category.id, isActive: true },
   });
 
   const platform = await prisma.platform.upsert({
-    where: { name: testPlatformName },
+    where: { organizationId_name: { organizationId: orgId, name: testPlatformName } },
     update: { isActive: true },
-    create: { name: testPlatformName, isActive: true },
+    create: { organizationId: orgId, name: testPlatformName, key: "phase-8-talabat", isActive: true },
   });
 
   const driver = await prisma.deliveryDriver.upsert({
     where: { id: "driver-verify-phase8" },
     update: { name: testDriverName, type: DriverType.OWN, isActive: true },
-    create: { id: "driver-verify-phase8", name: testDriverName, type: DriverType.OWN, isActive: true },
+    create: { id: "driver-verify-phase8", organizationId: orgId, name: testDriverName, type: DriverType.OWN, isActive: true },
   });
 
   const zone = await prisma.deliveryZone.upsert({
-    where: { name: testZoneName },
+    where: { organizationId_name: { organizationId: orgId, name: testZoneName } },
     update: { fee: 30, isActive: true },
-    create: { name: testZoneName, fee: 30, isActive: true },
+    create: { organizationId: orgId, name: testZoneName, fee: 30, isActive: true },
   });
 
-  const expenseTypes = await listExpenseTypes();
+  const expenseTypes = await listExpenseTypes(orgId);
   const testExpType = expenseTypes[0];
 
   console.log("  ✔ Dependencies setup complete.\n");
@@ -149,12 +155,12 @@ async function runPhase8Verification() {
     // ─────────────────────────────────────────────────────────────────────────────
     console.log("📍 [Step 2/6] Creating test orders across lifecycles and payment methods...");
 
-    const shift = await openShift(cashierUser.id);
+    const shift = await openShift(orgId, cashierUser.id);
     shiftId = shift.id;
 
   // Order 1: Delivered, Cash, Product1 (qty 2 = 200), Zone fee 30, Discount 20 (Approved). Net = 210
   const order1 = await createOrder(
-    { id: cashierUser.id, role: Role.CASHIER },
+    { id: cashierUser.id, role: Role.CASHIER, organizationId: orgId },
     {
       brandId: brand.id,
       platformId: platform.id,
@@ -171,16 +177,16 @@ async function runPhase8Verification() {
     }
   );
   createdOrderIds.push(order1.id);
-  await decideDiscount({ id: managerUser.id, role: Role.MANAGER }, order1.id, "APPROVED");
-  await transitionOrderStatus(cashierUser.id, order1.id, OrderStatus.CONFIRMED);
-  await transitionOrderStatus(cashierUser.id, order1.id, OrderStatus.PREPARING);
-  await transitionOrderStatus(cashierUser.id, order1.id, OrderStatus.READY);
-  await transitionOrderStatus(cashierUser.id, order1.id, OrderStatus.OUT_FOR_DELIVERY);
-  await transitionOrderStatus(cashierUser.id, order1.id, OrderStatus.DELIVERED);
+  await decideDiscount({ id: managerUser.id, role: Role.MANAGER, organizationId: orgId }, order1.id, "APPROVED");
+  await transitionOrderStatus(cashierUser.id, orgId, order1.id, OrderStatus.CONFIRMED);
+  await transitionOrderStatus(cashierUser.id, orgId, order1.id, OrderStatus.PREPARING);
+  await transitionOrderStatus(cashierUser.id, orgId, order1.id, OrderStatus.READY);
+  await transitionOrderStatus(cashierUser.id, orgId, order1.id, OrderStatus.OUT_FOR_DELIVERY);
+  await transitionOrderStatus(cashierUser.id, orgId, order1.id, OrderStatus.DELIVERED);
 
   // Order 2: Confirmed, Visa, Product2 (qty 1 = 50), Zone fee 30 (Driver OWN uses zone)
   const order2 = await createOrder(
-    { id: cashierUser.id, role: Role.CASHIER },
+    { id: cashierUser.id, role: Role.CASHIER, organizationId: orgId },
     {
       brandId: brand.id,
       platformId: platform.id,
@@ -195,11 +201,11 @@ async function runPhase8Verification() {
     }
   );
   createdOrderIds.push(order2.id);
-  await transitionOrderStatus(cashierUser.id, order2.id, OrderStatus.CONFIRMED);
+  await transitionOrderStatus(cashierUser.id, orgId, order2.id, OrderStatus.CONFIRMED);
 
   // Order 3: Ready, Online, Product3 (qty 1 = 80), no driver, pickup/direct (delivery fee 0)
   const order3 = await createOrder(
-    { id: cashierUser.id, role: Role.CASHIER },
+    { id: cashierUser.id, role: Role.CASHIER, organizationId: orgId },
     {
       brandId: brand.id,
       platformId: platform.id,
@@ -212,13 +218,13 @@ async function runPhase8Verification() {
     }
   );
   createdOrderIds.push(order3.id);
-  await transitionOrderStatus(cashierUser.id, order3.id, OrderStatus.CONFIRMED);
-  await transitionOrderStatus(cashierUser.id, order3.id, OrderStatus.PREPARING);
-  await transitionOrderStatus(cashierUser.id, order3.id, OrderStatus.READY);
+  await transitionOrderStatus(cashierUser.id, orgId, order3.id, OrderStatus.CONFIRMED);
+  await transitionOrderStatus(cashierUser.id, orgId, order3.id, OrderStatus.PREPARING);
+  await transitionOrderStatus(cashierUser.id, orgId, order3.id, OrderStatus.READY);
 
   // Order 4: Cancelled, Cash, Product2 (qty 2 = 100), fee 30 -> CANCELLED
   const order4 = await createOrder(
-    { id: cashierUser.id, role: Role.CASHIER },
+    { id: cashierUser.id, role: Role.CASHIER, organizationId: orgId },
     {
       brandId: brand.id,
       platformId: platform.id,
@@ -234,6 +240,7 @@ async function runPhase8Verification() {
   createdOrderIds.push(order4.id);
   await transitionOrderStatus(
     cashierUser.id,
+    orgId,
     order4.id,
     OrderStatus.CANCELLED,
     CancelReason.CUSTOMER_CHANGED_MIND
@@ -246,7 +253,7 @@ async function runPhase8Verification() {
   // ─────────────────────────────────────────────────────────────────────────────
   console.log("📍 [Step 3/6] Recording shift expenses...");
 
-  const exp1 = await createExpense(cashierUser.id, {
+  const exp1 = await createExpense(cashierUser.id, orgId, {
     expenseTypeId: testExpType.id,
     description: "Phase 8 Beverage stock",
     value: 40,
@@ -254,7 +261,7 @@ async function runPhase8Verification() {
   });
   createdExpenseIds.push(exp1.id);
 
-  const exp2 = await createExpense(cashierUser.id, {
+  const exp2 = await createExpense(cashierUser.id, orgId, {
     expenseTypeId: testExpType.id,
     description: "Phase 8 Cleaning supplies",
     value: 30,
@@ -272,7 +279,7 @@ async function runPhase8Verification() {
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
-  const report = await getReportsData({
+  const report = await getReportsData(orgId, {
     startDate: todayStr,
     endDate: todayStr,
     brandId: brand.id,
@@ -355,7 +362,7 @@ async function runPhase8Verification() {
   // ─────────────────────────────────────────────────────────────────────────────
   console.log("\n📍 [Step 5/6] Closing test shift...");
   if (shiftId) {
-    await closeShift(cashierUser.id, shiftId, "Phase 8 verification closing notes");
+    await closeShift(cashierUser.id, orgId, shiftId, "Phase 8 verification closing notes");
   }
   console.log("  ✔ Shift closed successfully.\n");
   } finally {

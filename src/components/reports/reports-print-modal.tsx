@@ -102,7 +102,7 @@ export function ReportsPrintModal({
       case "sales":
         return "تقرير المبيعات والتحليلات اليومية";
       case "products":
-        return "تقرير حركة ومبيعات أصناف السوشي";
+        return "تقرير حركة ومبيعات الأصناف والمنيو";
       case "order-sources":
         return "تقرير قنوات البيع وتطبيقات التوصيل والبراندات";
       case "payment":

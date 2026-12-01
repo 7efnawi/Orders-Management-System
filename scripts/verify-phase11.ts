@@ -26,6 +26,7 @@ import {
   GET as getCustomerByIdApi,
   DELETE as deleteCustomerByIdApi,
 } from "../src/app/api/customers/[id]/route";
+import { ensureDefaultOrganization } from "../src/services/organization";
 
 console.log("================================================================================");
 console.log("🚀 STARTING PHASE 11 AUTOMATED VERIFICATION: CUSTOMER DATABASE & CRM PROFILE");
@@ -33,6 +34,8 @@ console.log("   Specification: docs/SRS.md (§FR-CUST: FR-CUST-01 through FR-CUS
 console.log("================================================================================\n");
 
 async function runPhase11Verification() {
+  const org = await ensureDefaultOrganization();
+  const orgId = org.id;
   const testCashierEmail = "cashier-verify-phase11@sushi.local";
   const testBrandName = "Phase 11 Verification Brand";
   const testCategoryName = "Phase 11 Category";
@@ -123,6 +126,7 @@ async function runPhase11Verification() {
     // 2. Create Test Cashier User
     const cashier = await prisma.user.create({
       data: {
+        organizationId: orgId,
         email: testCashierEmail,
         name: "Phase 11 Test Cashier",
         role: Role.CASHIER,
@@ -134,16 +138,16 @@ async function runPhase11Verification() {
 
     // 3. Create Brand, Category, Product, Platform
     const brand = await prisma.brand.upsert({
-      where: { name: testBrandName },
+      where: { organizationId_name: { organizationId: orgId, name: testBrandName } },
       update: { isActive: true },
-      create: { name: testBrandName, isActive: true },
+      create: { organizationId: orgId, name: testBrandName, isActive: true },
     });
     testBrandId = brand.id;
 
     const category = await prisma.category.upsert({
       where: { id: "cat-verify-phase11" },
       update: { name: testCategoryName, brandId: brand.id, isActive: true },
-      create: { id: "cat-verify-phase11", name: testCategoryName, brandId: brand.id, isActive: true },
+      create: { id: "cat-verify-phase11", organizationId: orgId, name: testCategoryName, brandId: brand.id, isActive: true },
     });
     testCategoryId = category.id;
 
@@ -152,6 +156,7 @@ async function runPhase11Verification() {
       update: { name: testProductName, price: 150, categoryId: category.id, isActive: true },
       create: {
         id: "prod-verify-phase11",
+        organizationId: orgId,
         name: testProductName,
         price: 150,
         categoryId: category.id,
@@ -161,9 +166,9 @@ async function runPhase11Verification() {
     testProductId = product.id;
 
     const platform = await prisma.platform.upsert({
-      where: { name: testPlatformName },
+      where: { organizationId_name: { organizationId: orgId, name: testPlatformName } },
       update: { isActive: true },
-      create: { name: testPlatformName, isActive: true },
+      create: { organizationId: orgId, name: testPlatformName, key: "phase-11-delivery-platform", isActive: true },
     });
     testPlatformId = platform.id;
 
@@ -175,7 +180,7 @@ async function runPhase11Verification() {
     console.log("\n📍 [Step 2/7] Auto-creation & Duplicate Prevention (FR-CUST-01, FR-CUST-02, FR-CUST-03)...");
 
     // 1. findOrCreateCustomer creates a new customer record
-    const cust1 = await findOrCreateCustomer(prisma, {
+    const cust1 = await findOrCreateCustomer(prisma, orgId, {
       name: "Phase 11 First Cust",
       phone: testPhone1,
       address: "123 El-Thawra St, Heliopolis",
@@ -191,7 +196,7 @@ async function runPhase11Verification() {
     console.log(`  ✓ Auto-creation succeeded: Customer ID = ${cust1.id}`);
 
     // 2. Supplying the same phone reuses existing ID and updates address/notes without duplicates
-    const cust1Updated = await findOrCreateCustomer(prisma, {
+    const cust1Updated = await findOrCreateCustomer(prisma, orgId, {
       name: "Phase 11 First Cust Updated",
       phone: testPhone1,
       address: "Villa 45, New Cairo District 1",
@@ -204,17 +209,17 @@ async function runPhase11Verification() {
     assert.strictEqual(cust1Updated.notes, "Extra ginger, no wasabi", "Notes must be updated");
 
     const countWithPhone1 = await prisma.customer.count({
-      where: { phone: testPhone1 },
+      where: { organizationId: orgId, phone: testPhone1 },
     });
     assert.strictEqual(countWithPhone1, 1, "Phone uniqueness invariant: strictly 1 customer per phone");
     console.log("  ✓ Duplicate prevention verified: existing record re-used and updated in place");
 
     // 3. searchCustomersByPhone prefix lookup
-    const prefixMatches = await searchCustomersByPhone("0191111");
+    const prefixMatches = await searchCustomersByPhone(orgId, "0191111");
     assert.ok(prefixMatches.length >= 1, "Search by prefix '0191111' must find matching record");
     assert.ok(prefixMatches.some((c) => c.phone === testPhone1), "Result must contain testPhone1");
 
-    const shortMatches = await searchCustomersByPhone("01");
+    const shortMatches = await searchCustomersByPhone(orgId, "01");
     assert.strictEqual(shortMatches.length, 0, "Prefixes shorter than 3 digits must return empty array");
     console.log("  ✓ Phone prefix search verified (>= 3 chars prefix search & short guard)");
 
@@ -323,7 +328,7 @@ async function runPhase11Verification() {
     // Create 3 orders for Customer 2:
     // Order 1: Cancelled due to DELIVERY_ISSUE
     const order1 = await createOrder(
-      { id: cashierUserId, role: Role.CASHIER },
+      { id: cashierUserId, role: Role.CASHIER, organizationId: orgId },
       {
         platformId: testPlatformId,
         brandId: testBrandId,
@@ -337,6 +342,7 @@ async function runPhase11Verification() {
 
     await transitionOrderStatus(
       cashierUserId,
+      orgId,
       order1.id,
       OrderStatus.CANCELLED,
       CancelReason.DELIVERY_ISSUE
@@ -344,7 +350,7 @@ async function runPhase11Verification() {
 
     // Order 2: Cancelled due to QUALITY_ISSUE
     const order2 = await createOrder(
-      { id: cashierUserId, role: Role.CASHIER },
+      { id: cashierUserId, role: Role.CASHIER, organizationId: orgId },
       {
         platformId: testPlatformId,
         brandId: testBrandId,
@@ -357,6 +363,7 @@ async function runPhase11Verification() {
 
     await transitionOrderStatus(
       cashierUserId,
+      orgId,
       order2.id,
       OrderStatus.CANCELLED,
       CancelReason.QUALITY_ISSUE
@@ -364,7 +371,7 @@ async function runPhase11Verification() {
 
     // Order 3: Completed normally
     const order3 = await createOrder(
-      { id: cashierUserId, role: Role.CASHIER },
+      { id: cashierUserId, role: Role.CASHIER, organizationId: orgId },
       {
         platformId: testPlatformId,
         brandId: testBrandId,
@@ -375,14 +382,14 @@ async function runPhase11Verification() {
     );
     createdOrderIds.push(order3.id);
 
-    await transitionOrderStatus(cashierUserId, order3.id, OrderStatus.CONFIRMED);
-    await transitionOrderStatus(cashierUserId, order3.id, OrderStatus.PREPARING);
-    await transitionOrderStatus(cashierUserId, order3.id, OrderStatus.READY);
-    await transitionOrderStatus(cashierUserId, order3.id, OrderStatus.OUT_FOR_DELIVERY);
-    await transitionOrderStatus(cashierUserId, order3.id, OrderStatus.DELIVERED);
+    await transitionOrderStatus(cashierUserId, orgId, order3.id, OrderStatus.CONFIRMED);
+    await transitionOrderStatus(cashierUserId, orgId, order3.id, OrderStatus.PREPARING);
+    await transitionOrderStatus(cashierUserId, orgId, order3.id, OrderStatus.READY);
+    await transitionOrderStatus(cashierUserId, orgId, order3.id, OrderStatus.OUT_FOR_DELIVERY);
+    await transitionOrderStatus(cashierUserId, orgId, order3.id, OrderStatus.DELIVERED);
 
     // Test identifyProblemOrders on customer 2 orders
-    const cust2Profile = await getCustomerProfile(order1.customerId);
+    const cust2Profile = await getCustomerProfile(orgId, order1.customerId);
     assert.ok(cust2Profile, "Customer profile must exist");
     assert.strictEqual(cust2Profile.orders.length, 3, "Customer 2 must have 3 orders");
 
@@ -403,7 +410,7 @@ async function runPhase11Verification() {
     console.log("\n📍 [Step 5/7] Customer Directory & Paginated Listing Service...");
 
     // Create Customer 3 (VIP with Gold tier: totalOrders = 20)
-    const cust3 = await findOrCreateCustomer(prisma, {
+    const cust3 = await findOrCreateCustomer(prisma, orgId, {
       name: "Phase 11 VIP Customer",
       phone: testPhone3,
       address: "Penthouse Suite, Zamalek",
@@ -416,7 +423,7 @@ async function runPhase11Verification() {
     });
 
     // 1. Pagination
-    const page1 = await listCustomers({ page: 1, limit: 10 });
+    const page1 = await listCustomers(orgId, { page: 1, limit: 10 });
     assert.strictEqual(page1.page, 1);
     assert.strictEqual(page1.limit, 10);
     assert.ok(page1.customers.length <= 10, "Page size must be <= limit");
@@ -425,24 +432,24 @@ async function runPhase11Verification() {
     console.log(`  ✓ Pagination tested: Page 1/10 returned ${page1.customers.length} records (Total: ${page1.total})`);
 
     // 2. Search filter by name & phone
-    const searchByPhone = await listCustomers({ search: testPhone1 });
+    const searchByPhone = await listCustomers(orgId, { search: testPhone1 });
     assert.ok(searchByPhone.customers.length >= 1);
     assert.ok(searchByPhone.customers.every((c) => c.phone.includes(testPhone1)));
 
-    const searchByName = await listCustomers({ search: "VIP Customer" });
+    const searchByName = await listCustomers(orgId, { search: "VIP Customer" });
     assert.ok(searchByName.customers.length >= 1);
     assert.ok(searchByName.customers.some((c) => c.id === cust3.id));
     console.log("  ✓ Search filter verified for both phone and name matches");
 
     // 3. Tier filter
-    const goldTierList = await listCustomers({ search: "0191111", tier: "GOLD" });
+    const goldTierList = await listCustomers(orgId, { search: "0191111", tier: "GOLD" });
     assert.ok(goldTierList.customers.length >= 1);
     assert.ok(goldTierList.customers.some((c) => c.id === cust3.id));
     assert.ok(goldTierList.customers.every((c) => c.tier === "GOLD"));
     console.log("  ✓ Tier filter (GOLD) isolated customer with >= 15 orders");
 
     // 4. Problem orders filter
-    const problemCustomers = await listCustomers({ search: "0191111", hasProblems: true });
+    const problemCustomers = await listCustomers(orgId, { search: "0191111", hasProblems: true });
     assert.ok(problemCustomers.customers.length >= 1);
     assert.ok(problemCustomers.customers.some((c) => c.phone === testPhone2));
     assert.ok(!problemCustomers.customers.some((c) => c.phone === testPhone1));
@@ -461,7 +468,7 @@ async function runPhase11Verification() {
     console.log("\n📍 [Step 6/7] Notes Editing & Transactional Audit Trail (FR-CUST-08, FR-AUD-01)...");
 
     const newPreferenceNote = "Customer prefers extra pickled ginger & tamari soy sauce. VIP special attention.";
-    const updatedCust = await updateCustomerNotes(cust1.id, newPreferenceNote, cashierUserId);
+    const updatedCust = await updateCustomerNotes(orgId, cust1.id, newPreferenceNote, cashierUserId);
     assert.strictEqual(updatedCust.notes, newPreferenceNote, "Customer notes must be updated in return object");
 
     const reloadedCust = await prisma.customer.findUnique({ where: { id: cust1.id } });
@@ -500,6 +507,7 @@ async function runPhase11Verification() {
       email: testCashierEmail,
       name: "Phase 11 Test Cashier",
       role: Role.CASHIER,
+      organizationId: orgId,
     });
 
     // 2. GET /api/customers -> 200 with payload

@@ -11,7 +11,7 @@ export async function GET(
     if (isResponse(user)) return user;
 
     const { id } = await params;
-    const preview = await getShiftPreview(id);
+    const preview = await getShiftPreview(user.organizationId, id);
     return NextResponse.json(preview);
   });
 }

@@ -1,17 +1,26 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isResponse, requireApiRole, wrapApi } from "@/lib/api";
-import { listBrands } from "@/services/menu";
+import { createBrand, listBrands } from "@/services/menu";
 
-export async function GET() {
+export async function GET(request: Request) {
   return wrapApi(async () => {
     const user = await requireApiRole("OWNER", "MANAGER", "CASHIER");
     if (isResponse(user)) return user;
-    return NextResponse.json({ brands: await listBrands() });
+    const includeInactive =
+      new URL(request.url).searchParams.get("includeInactive") === "true";
+    return NextResponse.json({
+      brands: await listBrands(user.organizationId, includeInactive),
+    });
   });
 }
 
-const createBrandSchema = z.object({ name: z.string().min(1).max(100) });
+const createBrandSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  hexColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
+  badgeLabel: z.string().trim().max(12).nullable().optional(),
+  isDefault: z.boolean().optional(),
+});
 
 export async function POST(request: Request) {
   return wrapApi(async () => {
@@ -19,21 +28,7 @@ export async function POST(request: Request) {
     if (isResponse(user)) return user;
 
     const body = createBrandSchema.parse(await request.json());
-    const { prisma } = await import("@/lib/prisma");
-    const { audit } = await import("@/lib/audit");
-
-    const brand = await prisma.$transaction(async (tx) => {
-      const created = await tx.brand.create({ data: { name: body.name.trim() } });
-      await audit(tx, {
-        userId: user.id,
-        action: "CREATE",
-        entityType: "Brand",
-        entityId: created.id,
-        newValue: { name: created.name },
-      });
-      return created;
-    });
-
-    return NextResponse.json({ id: brand.id, name: brand.name }, { status: 201 });
+    const brand = await createBrand(user.id, user.organizationId, body);
+    return NextResponse.json(brand, { status: 201 });
   });
 }

@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
+import { assertTenantScope } from "@/lib/auth";
 import { calculateShiftSummary, type ShiftFinancialSummary } from "@/lib/closing";
 
 // طبقة خدمات إدارة الشيفتات والإغلاق اليومي ومطابقة الخزينة — Directives §2, §3, §4
@@ -38,6 +39,7 @@ export interface ShiftPreviewResult {
     paymentMethod: string;
     subtotal: Prisma.Decimal | number;
     discount: Prisma.Decimal | number;
+    taxAmount?: Prisma.Decimal | number;
     deliveryFee: Prisma.Decimal | number;
     createdAt: Date | string;
   }[];
@@ -57,13 +59,14 @@ export interface ShiftPreviewResult {
 /**
  * جلب الشيفت المفتوح حاليًا لكاشير محدد
  */
-export async function getCurrentOpenShift(cashierId: string) {
+export async function getCurrentOpenShift(organizationId: string, cashierId: string) {
   if (!cashierId?.trim()) {
     throw new Error("INVALID_USER_ID: Cashier ID is required");
   }
 
   return prisma.shift.findFirst({
     where: {
+      organizationId,
       cashierId: cashierId.trim(),
       closedAt: null,
     },
@@ -78,23 +81,25 @@ export async function getCurrentOpenShift(cashierId: string) {
 /**
  * فتح شيفت جديد لكاشير مع التحقق من عدم وجود شيفت مفتوح مسبقًا وتسجيل الـ Audit ذرّيًا
  */
-export async function openShift(cashierId: string) {
+export async function openShift(organizationId: string, cashierId: string) {
   const trimmedCashierId = cashierId?.trim();
   if (!trimmedCashierId) {
     throw new Error("INVALID_USER_ID: Cashier ID is required");
   }
 
-  // التحقق من وجود الكاشير
+  // التحقق من وجود الكاشير داخل نفس المنشأة
   const cashier = await prisma.user.findUnique({
     where: { id: trimmedCashierId },
   });
   if (!cashier) {
     throw new Error("NOT_FOUND: Cashier user not found");
   }
+  assertTenantScope(cashier.organizationId, organizationId);
 
   // التحقق من عدم وجود شيفت مفتوح حاليًا لنفس الكاشير
   const existingShift = await prisma.shift.findFirst({
     where: {
+      organizationId,
       cashierId: trimmedCashierId,
       closedAt: null,
     },
@@ -108,6 +113,7 @@ export async function openShift(cashierId: string) {
     const openedAt = new Date();
     const created = await tx.shift.create({
       data: {
+        organizationId,
         cashierId: trimmedCashierId,
         openedAt,
       },
@@ -119,6 +125,7 @@ export async function openShift(cashierId: string) {
     });
 
     await audit(tx, {
+      organizationId,
       userId: trimmedCashierId,
       action: "CREATE",
       entityType: "Shift",
@@ -136,7 +143,10 @@ export async function openShift(cashierId: string) {
 /**
  * جلب المعاينة المالية الحية للشيفت (أوردرات ومصروفات وصافي الكاش)
  */
-export async function getShiftPreview(shiftId: string): Promise<ShiftPreviewResult> {
+export async function getShiftPreview(
+  organizationId: string,
+  shiftId: string
+): Promise<ShiftPreviewResult> {
   const trimmedShiftId = shiftId?.trim();
   if (!trimmedShiftId) {
     throw new Error("INVALID_SHIFT_ID: Shift ID is required");
@@ -154,6 +164,7 @@ export async function getShiftPreview(shiftId: string): Promise<ShiftPreviewResu
   if (!shift) {
     throw new Error("NOT_FOUND: Shift not found");
   }
+  assertTenantScope(shift.organizationId, organizationId);
 
   const dateFilter: Prisma.DateTimeFilter = {
     gte: shift.openedAt,
@@ -163,6 +174,7 @@ export async function getShiftPreview(shiftId: string): Promise<ShiftPreviewResu
   const [orders, expenses] = await Promise.all([
     prisma.order.findMany({
       where: {
+        organizationId,
         cashierId: shift.cashierId,
         createdAt: dateFilter,
       },
@@ -173,6 +185,7 @@ export async function getShiftPreview(shiftId: string): Promise<ShiftPreviewResu
         paymentMethod: true,
         subtotal: true,
         discount: true,
+        taxAmount: true,
         deliveryFee: true,
         createdAt: true,
       },
@@ -180,6 +193,7 @@ export async function getShiftPreview(shiftId: string): Promise<ShiftPreviewResu
     }),
     prisma.expense.findMany({
       where: {
+        organizationId,
         createdAt: dateFilter,
       },
       select: {
@@ -211,7 +225,12 @@ export async function getShiftPreview(shiftId: string): Promise<ShiftPreviewResu
 /**
  * إغلاق الشيفت وتسجيل الإغلاق اليومي DailyClosing في معاملة ذرية مع الـ AuditLog
  */
-export async function closeShift(userId: string, shiftId: string, notes?: string | null) {
+export async function closeShift(
+  userId: string,
+  organizationId: string,
+  shiftId: string,
+  notes?: string | null
+) {
   const trimmedUserId = userId?.trim();
   const trimmedShiftId = shiftId?.trim();
 
@@ -235,6 +254,7 @@ export async function closeShift(userId: string, shiftId: string, notes?: string
   if (!shift) {
     throw new Error("NOT_FOUND: Shift not found");
   }
+  assertTenantScope(shift.organizationId, organizationId);
 
   if (shift.closedAt !== null || shift.closing !== null) {
     throw new Error("SHIFT_ALREADY_CLOSED: Shift is already closed");
@@ -246,6 +266,7 @@ export async function closeShift(userId: string, shiftId: string, notes?: string
   const [orders, expenses] = await Promise.all([
     prisma.order.findMany({
       where: {
+        organizationId,
         cashierId: shift.cashierId,
         createdAt: {
           gte: shift.openedAt,
@@ -257,11 +278,13 @@ export async function closeShift(userId: string, shiftId: string, notes?: string
         paymentMethod: true,
         subtotal: true,
         discount: true,
+        taxAmount: true,
         deliveryFee: true,
       },
     }),
     prisma.expense.findMany({
       where: {
+        organizationId,
         createdAt: {
           gte: shift.openedAt,
           lte: closedAt,
@@ -292,6 +315,7 @@ export async function closeShift(userId: string, shiftId: string, notes?: string
     // 2. إنشاء سجل الإغلاق اليومي
     const closing = await tx.dailyClosing.create({
       data: {
+        organizationId,
         shiftId: trimmedShiftId,
         date: closedAt,
         totalOrders: summary.totalOrders,
@@ -309,6 +333,7 @@ export async function closeShift(userId: string, shiftId: string, notes?: string
 
     // 3. توثيق سجل المراقبة ذرّيًا
     await audit(tx, {
+      organizationId,
       userId: trimmedUserId,
       action: "CREATE",
       entityType: "DailyClosing",
@@ -340,7 +365,10 @@ export async function closeShift(userId: string, shiftId: string, notes?: string
 /**
  * جلب وتصفية سجلات الإغلاق اليومي مع الفلترة بالتاريخ والكاشير
  */
-export async function listDailyClosings(filters: ClosingListFilters = {}) {
+export async function listDailyClosings(
+  organizationId: string,
+  filters: ClosingListFilters = {}
+) {
   let dateRangeWhere: Prisma.DateTimeFilter | undefined = undefined;
 
   if (filters.date) {
@@ -373,6 +401,7 @@ export async function listDailyClosings(filters: ClosingListFilters = {}) {
   }
 
   const where: Prisma.DailyClosingWhereInput = {
+    organizationId,
     ...(dateRangeWhere ? { date: dateRangeWhere } : {}),
     ...(filters.cashierId ? { shift: { cashierId: filters.cashierId } } : {}),
   };
@@ -405,12 +434,15 @@ export async function listDailyClosings(filters: ClosingListFilters = {}) {
 /**
  * جلب تفاصيل إغلاق محدد بالـ ID
  */
-export async function getDailyClosingById(closingId: string) {
+export async function getDailyClosingById(
+  organizationId: string,
+  closingId: string
+) {
   const trimmedId = closingId?.trim();
   if (!trimmedId) return null;
 
-  return prisma.dailyClosing.findUnique({
-    where: { id: trimmedId },
+  return prisma.dailyClosing.findFirst({
+    where: { id: trimmedId, organizationId },
     include: {
       shift: {
         include: {
@@ -427,7 +459,12 @@ export async function getDailyClosingById(closingId: string) {
  * إعادة فتح شيفت مغلق بواسطة Owner أو Manager
  * يقوم بإلغاء سجل DailyClosing وتصفير closedAt مع توثيق الـ Audit ذرّيًا
  */
-export async function reopenShift(userId: string, shiftId: string, reason?: string | null) {
+export async function reopenShift(
+  userId: string,
+  organizationId: string,
+  shiftId: string,
+  reason?: string | null
+) {
   const trimmedUserId = userId?.trim();
   const trimmedShiftId = shiftId?.trim();
 
@@ -451,6 +488,7 @@ export async function reopenShift(userId: string, shiftId: string, reason?: stri
   if (!shift) {
     throw new Error("NOT_FOUND: Shift not found");
   }
+  assertTenantScope(shift.organizationId, organizationId);
 
   if (shift.closedAt === null) {
     throw new Error("SHIFT_NOT_CLOSED: Shift is currently open and cannot be reopened");
@@ -479,6 +517,7 @@ export async function reopenShift(userId: string, shiftId: string, reason?: stri
 
     // 3. توثيق العملية ذرّيًا في سجل المراقبة
     await audit(tx, {
+      organizationId,
       userId: trimmedUserId,
       action: "UPDATE",
       entityType: "Shift",
@@ -503,6 +542,7 @@ export async function reopenShift(userId: string, shiftId: string, reason?: stri
  */
 export async function updateDailyClosing(
   userId: string,
+  organizationId: string,
   closingId: string,
   data: { notes?: string | null }
 ) {
@@ -523,6 +563,7 @@ export async function updateDailyClosing(
   if (!closing) {
     throw new Error("NOT_FOUND: Daily closing not found");
   }
+  assertTenantScope(closing.organizationId, organizationId);
 
   const oldNotes = closing.notes;
   const newNotes = data.notes !== undefined ? data.notes?.trim() || null : oldNotes;
@@ -543,6 +584,7 @@ export async function updateDailyClosing(
     });
 
     await audit(tx, {
+      organizationId,
       userId: trimmedUserId,
       action: "UPDATE",
       entityType: "DailyClosing",

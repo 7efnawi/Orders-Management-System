@@ -19,9 +19,10 @@ export default async function AuditPage({
   }
 
   const [initialLogsData, initialStats, rawUsers] = await Promise.all([
-    listAuditLogs({ page: 1, limit: 25 }),
-    getAuditStats(),
+    listAuditLogs(user.organizationId, { page: 1, limit: 25 }),
+    getAuditStats(user.organizationId),
     prisma.user.findMany({
+      where: { organizationId: user.organizationId },
       select: {
         id: true,
         name: true,

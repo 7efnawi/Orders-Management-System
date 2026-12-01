@@ -20,7 +20,11 @@ export async function POST(
     const body = await req.json();
     const { decision } = decideSchema.parse(body);
 
-    const updated = await decideDiscount({ id: user.id, role: user.role }, id, decision);
+    const updated = await decideDiscount(
+      { id: user.id, role: user.role, organizationId: user.organizationId },
+      id,
+      decision
+    );
     return NextResponse.json(updated);
   });
 }

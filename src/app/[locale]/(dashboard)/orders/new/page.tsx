@@ -19,10 +19,10 @@ export default async function NewOrderPage({
   const user = await requirePageUser();
 
   const [brands, platforms, zones, drivers] = await Promise.all([
-    listBrands(),
-    listPlatforms(),
-    listDeliveryZones(),
-    listDeliveryDrivers(),
+    listBrands(user.organizationId),
+    listPlatforms(user.organizationId),
+    listDeliveryZones(user.organizationId),
+    listDeliveryDrivers(user.organizationId),
   ]);
 
   return (

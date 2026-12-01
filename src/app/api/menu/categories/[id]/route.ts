@@ -19,7 +19,7 @@ export async function PATCH(
 
     const { id } = await params;
     const body = patchSchema.parse(await request.json());
-    const category = await updateCategory(user.id, id, body);
+    const category = await updateCategory(user.id, user.organizationId, id, body);
     return NextResponse.json(category);
   });
 }

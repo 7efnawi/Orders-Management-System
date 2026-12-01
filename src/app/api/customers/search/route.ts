@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const q = searchParams.get("q") || "";
 
-    const results = await searchCustomersByPhone(q);
+    const results = await searchCustomersByPhone(user.organizationId, q);
     return NextResponse.json(results);
   });
 }

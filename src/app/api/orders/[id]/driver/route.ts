@@ -17,7 +17,12 @@ export async function PATCH(
 
     const { id } = await params;
     const body = assignDriverSchema.parse(await request.json());
-    const updated = await assignDriverToOrder(user.id, id, body.driverId);
+    const updated = await assignDriverToOrder(
+      user.id,
+      user.organizationId,
+      id,
+      body.driverId
+    );
     return NextResponse.json(updated);
   });
 }

@@ -38,7 +38,10 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = createOrderSchema.parse(body);
 
-    const order = await createOrder({ id: user.id, role: user.role }, parsed);
+    const order = await createOrder(
+      { id: user.id, role: user.role, organizationId: user.organizationId },
+      parsed
+    );
     return NextResponse.json(order, { status: 201 });
   });
 }
@@ -65,7 +68,7 @@ export async function GET(req: NextRequest) {
     const limit = limitStr ? parseInt(limitStr, 10) : undefined;
     const offset = offsetStr ? parseInt(offsetStr, 10) : undefined;
 
-    const orders = await listOrders({
+    const orders = await listOrders(user.organizationId, {
       status,
       brandId,
       platformId,

@@ -18,10 +18,10 @@ export default async function ClosingPage({
   const user = await requirePageUser();
 
   // 1. Fetch current open shift for this user
-  const openShift = await getCurrentOpenShift(user.id);
+  const openShift = await getCurrentOpenShift(user.organizationId, user.id);
   let initialShiftPreview = null;
   if (openShift) {
-    const rawPreview = await getShiftPreview(openShift.id);
+    const rawPreview = await getShiftPreview(user.organizationId, openShift.id);
     initialShiftPreview = {
       ...rawPreview,
       orders: rawPreview.orders.map((o) => ({
@@ -45,7 +45,7 @@ export default async function ClosingPage({
   }
 
   // 2. Fetch recent closings
-  const rawClosingsResult = await listDailyClosings({ limit: 50 });
+  const rawClosingsResult = await listDailyClosings(user.organizationId, { limit: 50 });
   const initialClosings = rawClosingsResult.closings.map((c) => ({
     id: c.id,
     shiftId: c.shiftId,

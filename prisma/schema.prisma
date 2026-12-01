@@ -1,5 +1,4 @@
-// Order Control System — Phase 1 Schema
-// المصدر الملزم: docs/specs/2026-08-25-data-model-design.md
+// Order Control System — Phase 3A Multi-Tenant & Dynamic Operations Schema
 // أي تعديل هنا لازم يتسجل في PROJECT_LOG.md في نفس اللحظة (Directives §0)
 
 generator client {
@@ -11,6 +10,12 @@ datasource db {
 }
 
 // ─────────────────────────── Enums ───────────────────────────
+
+enum OrganizationPlan {
+  FREE
+  PRO
+  ENTERPRISE
+}
 
 enum Role {
   OWNER
@@ -68,16 +73,46 @@ enum AuditAction {
   DISCOUNT_REJECT
 }
 
+// ─────────────────────── Tenant Root ───────────────────────
+
+model Organization {
+  id        String           @id @default(uuid())
+  name      String
+  slug      String           @unique
+  plan      OrganizationPlan @default(FREE)
+  isActive  Boolean          @default(true)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  users           User[]
+  brands          Brand[]
+  platforms       Platform[]
+  deliveryZones   DeliveryZone[]
+  deliveryDrivers DeliveryDriver[]
+  categories      Category[]
+  products        Product[]
+  expenseTypes    ExpenseType[]
+  customers       Customer[]
+  orders          Order[]
+  expenses        Expense[]
+  shifts          Shift[]
+  dailyClosings   DailyClosing[]
+  auditLogs       AuditLog[]
+  storeSettings   StoreSettings?
+}
+
 // ─────────────────────── Lookup Tables ───────────────────────
 
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  name      String
-  role      Role     @default(CASHIER)
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id             String   @id @default(uuid())
+  organizationId String
+  email          String   @unique
+  name           String
+  role           Role     @default(CASHIER)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
 
+  organization        Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdExpenseTypes ExpenseType[] @relation("ExpenseTypeCreator")
   cashShifts          Shift[]       @relation("ShiftCashier")
   cashierOrders       Order[]       @relation("OrderCashier")
@@ -85,105 +120,150 @@ model User {
   discountApprovals   Order[]       @relation("DiscountApprover")
   auditLogs           AuditLog[]
   expenses            Expense[]     @relation("ExpenseCreator")
+
+  @@index([organizationId])
 }
 
 model Brand {
-  id        String   @id @default(uuid())
-  name      String   @unique
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  hexColor       String?
+  badgeLabel     String?
+  isDefault      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  categories Category[]
-  orders     Order[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  categories   Category[]
+  orders       Order[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
 }
 
 model Platform {
-  id        String   @id @default(uuid())
-  name      String   @unique
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  key            String?
+  hexColor       String?
+  commissionRate Decimal  @default(0) @db.Decimal(5, 2)
+  isDirect       Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
 
-  orders Order[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orders       Order[]
+
+  @@unique([organizationId, name])
+  @@unique([organizationId, key])
+  @@index([organizationId])
 }
 
 model DeliveryZone {
-  id       String  @id @default(uuid())
-  name     String  @unique
-  fee      Decimal @db.Decimal(10, 2) // سعر واحد لكل منطقة (قرار 2026-08-25)
-  isActive Boolean @default(true)
+  id             String  @id @default(uuid())
+  organizationId String
+  name           String
+  fee            Decimal @db.Decimal(10, 2)
+  isActive       Boolean @default(true)
 
-  orders Order[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orders       Order[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
 }
 
 model DeliveryDriver {
-  id       String     @id @default(uuid())
-  name     String
-  type     DriverType
-  isActive Boolean    @default(true)
+  id             String     @id @default(uuid())
+  organizationId String
+  name           String
+  type           DriverType
+  isActive       Boolean    @default(true)
 
-  orders Order[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orders       Order[]
+
+  @@index([organizationId])
 }
 
 model Category {
-  id        String  @id @default(uuid())
-  name      String
-  brandId   String
-  sortOrder Int     @default(0)
-  isActive  Boolean @default(true)
+  id             String  @id @default(uuid())
+  organizationId String
+  name           String
+  brandId        String
+  sortOrder      Int     @default(0)
+  isActive       Boolean @default(true)
 
-  brand    Brand     @relation(fields: [brandId], references: [id], onDelete: Restrict)
-  products Product[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  brand        Brand        @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  products     Product[]
 
+  @@index([organizationId])
   @@index([brandId])
 }
 
 model Product {
-  id          String  @id @default(uuid())
-  name        String
-  description String?
-  price       Decimal @db.Decimal(10, 2)
-  categoryId  String
-  isActive    Boolean @default(true)
+  id             String  @id @default(uuid())
+  organizationId String
+  name           String
+  description    String?
+  price          Decimal @db.Decimal(10, 2)
+  categoryId     String
+  isActive       Boolean @default(true)
 
-  category   Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  orderItems OrderItem[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category     Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  orderItems   OrderItem[]
 
+  @@index([organizationId])
   @@index([categoryId])
 }
 
 model ExpenseType {
-  id        String  @id @default(uuid())
-  name      String  @unique
-  isDefault Boolean @default(false)
-  createdBy String?
+  id             String  @id @default(uuid())
+  organizationId String
+  name           String
+  isDefault      Boolean @default(false)
+  createdBy      String?
 
-  user     User?     @relation("ExpenseTypeCreator", fields: [createdBy], references: [id])
-  expenses Expense[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?        @relation("ExpenseTypeCreator", fields: [createdBy], references: [id])
+  expenses     Expense[]
 
+  @@unique([organizationId, name])
+  @@index([organizationId])
   @@index([createdBy])
 }
 
 // ────────────────────── Operational Tables ──────────────────────
 
 model Customer {
-  id          String    @id @default(uuid())
-  name        String
-  phone       String    @unique
-  address     String?
-  notes       String?
-  totalOrders Int       @default(0)
-  lastOrderAt DateTime?
-  createdAt   DateTime  @default(now())
-  isActive    Boolean   @default(true)
+  id             String    @id @default(uuid())
+  organizationId String
+  name           String
+  phone          String
+  address        String?
+  notes          String?
+  totalOrders    Int       @default(0)
+  lastOrderAt    DateTime?
+  createdAt      DateTime  @default(now())
+  isActive       Boolean   @default(true)
 
-  orders Order[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orders       Order[]
+
+  @@unique([organizationId, phone])
+  @@index([organizationId])
 }
 
 model Order {
-  id          String  @id @default(uuid())
-  orderNumber String  @unique // auto-generated, non-editable
-  externalId  String? // رقم الأوردر من التطبيق
+  id             String  @id @default(uuid())
+  organizationId String
+  orderNumber    String  // auto-generated per organization + date, non-editable
+  externalId     String? // external platform / webhook order ID
 
   platformId String
   brandId    String
@@ -204,9 +284,11 @@ model Order {
   cancelledAt      DateTime?
 
   // المالية — الحساب في طبقة الخدمة، لا في الـ UI
-  subtotal    Decimal @db.Decimal(10, 2)
-  discount    Decimal @default(0) @db.Decimal(10, 2)
-  deliveryFee Decimal @default(0) @db.Decimal(10, 2)
+  subtotal           Decimal @db.Decimal(10, 2)
+  discount           Decimal @default(0) @db.Decimal(10, 2)
+  deliveryFee        Decimal @default(0) @db.Decimal(10, 2)
+  taxAmount          Decimal @default(0) @db.Decimal(10, 2)
+  platformCommission Decimal @default(0) @db.Decimal(10, 2)
 
   discountStatus      DiscountStatus @default(NONE)
   discountReason      String?
@@ -217,17 +299,22 @@ model Order {
   cancelReason  CancelReason?
   notes         String?
 
-  platform  Platform        @relation(fields: [platformId], references: [id])
-  brand     Brand           @relation(fields: [brandId], references: [id])
-  customer  Customer        @relation(fields: [customerId], references: [id])
-  zone      DeliveryZone?   @relation(fields: [zoneId], references: [id])
-  driver    DeliveryDriver? @relation(fields: [driverId], references: [id])
-  cashier   User            @relation("OrderCashier", fields: [cashierId], references: [id])
-  requester User?           @relation("DiscountRequester", fields: [discountRequestedBy], references: [id])
-  approver  User?           @relation("DiscountApprover", fields: [discountApprovedBy], references: [id])
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  platform     Platform        @relation(fields: [platformId], references: [id])
+  brand        Brand           @relation(fields: [brandId], references: [id])
+  customer     Customer        @relation(fields: [customerId], references: [id])
+  zone         DeliveryZone?   @relation(fields: [zoneId], references: [id])
+  driver       DeliveryDriver? @relation(fields: [driverId], references: [id])
+  cashier      User            @relation("OrderCashier", fields: [cashierId], references: [id])
+  requester    User?           @relation("DiscountRequester", fields: [discountRequestedBy], references: [id])
+  approver     User?           @relation("DiscountApprover", fields: [discountApprovedBy], references: [id])
 
   items OrderItem[]
 
+  @@unique([organizationId, orderNumber])
+  @@unique([organizationId, platformId, externalId])
+  @@index([organizationId, status])
+  @@index([organizationId, createdAt])
   @@index([status])
   @@index([createdAt])
   @@index([customerId])
@@ -252,36 +339,43 @@ model OrderItem {
 }
 
 model Expense {
-  id            String   @id @default(uuid())
-  expenseTypeId String
-  description   String
-  quantity      Int      @default(1)
-  value         Decimal  @db.Decimal(10, 2)
-  date          DateTime @default(now()) @db.Date
-  createdBy     String
-  createdAt     DateTime @default(now())
+  id             String   @id @default(uuid())
+  organizationId String
+  expenseTypeId  String
+  description    String
+  quantity       Int      @default(1)
+  value          Decimal  @db.Decimal(10, 2)
+  date           DateTime @default(now()) @db.Date
+  createdBy      String
+  createdAt      DateTime @default(now())
 
-  expenseType ExpenseType @relation(fields: [expenseTypeId], references: [id])
-  user        User        @relation("ExpenseCreator", fields: [createdBy], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  expenseType  ExpenseType  @relation(fields: [expenseTypeId], references: [id])
+  user         User         @relation("ExpenseCreator", fields: [createdBy], references: [id])
 
+  @@index([organizationId, date])
   @@index([date])
   @@index([expenseTypeId])
 }
 
 model Shift {
-  id        String    @id @default(uuid())
-  cashierId String
-  openedAt  DateTime  @default(now())
-  closedAt  DateTime?
+  id             String    @id @default(uuid())
+  organizationId String
+  cashierId      String
+  openedAt       DateTime  @default(now())
+  closedAt       DateTime?
 
-  cashier User          @relation("ShiftCashier", fields: [cashierId], references: [id])
-  closing DailyClosing?
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  cashier      User          @relation("ShiftCashier", fields: [cashierId], references: [id])
+  closing      DailyClosing?
 
+  @@index([organizationId, cashierId])
   @@index([cashierId])
 }
 
 model DailyClosing {
   id                String   @id @default(uuid())
+  organizationId    String
   shiftId           String   @unique // إغلاق واحد لكل شيفت
   date              DateTime @db.Date
   totalOrders       Int      @default(0)
@@ -295,23 +389,28 @@ model DailyClosing {
   notes             String?
   closedAt          DateTime @default(now())
 
-  shift Shift @relation(fields: [shiftId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  shift        Shift        @relation(fields: [shiftId], references: [id])
 
+  @@index([organizationId, date])
   @@index([date])
 }
 
 model AuditLog {
-  id         String      @id @default(uuid())
-  userId     String
-  action     AuditAction
-  entityType String
-  entityId   String
-  oldValue   Json?
-  newValue   Json?
-  timestamp  DateTime    @default(now())
+  id             String      @id @default(uuid())
+  organizationId String
+  userId         String
+  action         AuditAction
+  entityType     String
+  entityId       String
+  oldValue       Json?
+  newValue       Json?
+  timestamp      DateTime    @default(now())
 
-  user User @relation(fields: [userId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id])
 
+  @@index([organizationId, timestamp])
   @@index([entityType, entityId])
   @@index([userId])
   @@index([timestamp])
@@ -320,16 +419,23 @@ model AuditLog {
 // ─────────────────────── System Settings ───────────────────────
 
 model StoreSettings {
-  id             String   @id @default("default")
+  id             String   @id @default(uuid())
+  organizationId String   @unique
   storeName      String   @default("Order Control System")
   logoUrl        String?
   phone          String?
   address        String?
   taxNumber      String?
+  taxRate        Decimal  @default(0) @db.Decimal(5, 2)
   receiptHeader  String?
   receiptFooter  String?  @default("شكراً لتعاملكم معنا")
   currency       String   @default("ج.م")
+  currencyCode   String   @default("EGP")
+  defaultLocale  String   @default("ar")
+  industryPreset String   @default("general")
   allowTakeaway  Boolean  @default(true)
   soundAlerts    Boolean  @default(true)
   updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }

@@ -46,7 +46,7 @@ function escapeHtml(val: unknown): string {
 export function generateExcelSpreadsheetHtml(options: ExcelExportOptions): string {
   const {
     title,
-    subtitle = "Sushi Flower — Dark Kitchen Order Control System",
+    subtitle = "Order Control System — Dark Kitchen & Restaurant Operations",
     dateRange,
     brandName,
     platformName,
@@ -216,7 +216,7 @@ export function generateExcelSpreadsheetHtml(options: ExcelExportOptions): strin
   <table style="width: 100%; border-collapse: collapse; margin-top: 24px;">
     <tr>
       <td colspan="${totalCols}" style="text-align: center; font-size: 10pt; color: #94a3b8; padding: 12px; border-top: 1px solid #e2e8f0;">
-        تم استخراج هذا التقرير آلياً عبر نظام إدارة وتشغيل الطلبات — Sushi Flower Dark Kitchen Control System
+        تم استخراج هذا التقرير آلياً عبر نظام إدارة وتشغيل الطلبات — Order Control System
       </td>
     </tr>
   </table>

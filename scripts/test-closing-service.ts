@@ -10,6 +10,7 @@ import {
   listDailyClosings,
   getDailyClosingById,
 } from "../src/services/closing";
+import { DEFAULT_ORGANIZATION_ID, ensureDefaultOrganization } from "../src/services/organization";
 
 console.log("================================================================================");
 console.log("🚀 STARTING SHIFT & DAILY CLOSING SERVICE LAYER VERIFICATION TESTS");
@@ -18,6 +19,7 @@ console.log("===================================================================
 async function runClosingServiceTests() {
   const testAdminEmail = "admin-closing-test@sushi.local";
   const testCashierEmail = "cashier-closing-test@sushi.local";
+  const defaultOrgId = DEFAULT_ORGANIZATION_ID;
 
   // ─────────────────────────────────────────────────────────────────────────────
   // STEP 1: Unit Validation Tests (Input validation & guards)
@@ -27,7 +29,7 @@ async function runClosingServiceTests() {
   // getCurrentOpenShift: empty cashierId
   await assert.rejects(
     async () => {
-      await getCurrentOpenShift("   ");
+      await getCurrentOpenShift(defaultOrgId, "   ");
     },
     /INVALID_USER_ID/
   );
@@ -35,7 +37,7 @@ async function runClosingServiceTests() {
   // openShift: empty cashierId
   await assert.rejects(
     async () => {
-      await openShift("");
+      await openShift(defaultOrgId, "");
     },
     /INVALID_USER_ID/
   );
@@ -43,7 +45,7 @@ async function runClosingServiceTests() {
   // openShift: non-existent cashier user
   await assert.rejects(
     async () => {
-      await openShift("00000000-0000-0000-0000-000000000000");
+      await openShift(defaultOrgId, "00000000-0000-0000-0000-000000000000");
     },
     /NOT_FOUND/
   );
@@ -51,7 +53,7 @@ async function runClosingServiceTests() {
   // getShiftPreview: empty shiftId
   await assert.rejects(
     async () => {
-      await getShiftPreview("");
+      await getShiftPreview(defaultOrgId, "");
     },
     /INVALID_SHIFT_ID/
   );
@@ -59,7 +61,7 @@ async function runClosingServiceTests() {
   // getShiftPreview: non-existent shift
   await assert.rejects(
     async () => {
-      await getShiftPreview("00000000-0000-0000-0000-000000000000");
+      await getShiftPreview(defaultOrgId, "00000000-0000-0000-0000-000000000000");
     },
     /NOT_FOUND/
   );
@@ -67,14 +69,14 @@ async function runClosingServiceTests() {
   // closeShift: empty userId or shiftId
   await assert.rejects(
     async () => {
-      await closeShift("", "shift-id");
+      await closeShift("", defaultOrgId, "shift-id");
     },
     /INVALID_USER_ID/
   );
 
   await assert.rejects(
     async () => {
-      await closeShift("user-id", "");
+      await closeShift("user-id", defaultOrgId, "");
     },
     /INVALID_SHIFT_ID/
   );
@@ -82,7 +84,7 @@ async function runClosingServiceTests() {
   // closeShift: non-existent shift
   await assert.rejects(
     async () => {
-      await closeShift("user-id", "00000000-0000-0000-0000-000000000000");
+      await closeShift("user-id", defaultOrgId, "00000000-0000-0000-0000-000000000000");
     },
     /NOT_FOUND/
   );
@@ -93,11 +95,14 @@ async function runClosingServiceTests() {
   // STEP 2: Test Data Setup (Users, Brand, Products, Customer, Driver, Expense Type)
   // ─────────────────────────────────────────────────────────────────────────────
   console.log("\n📍 [Step 2/5] Setting up test database entities...");
+  const org = await ensureDefaultOrganization();
+  const orgId = org.id;
 
   const userAdmin = await prisma.user.upsert({
     where: { email: testAdminEmail },
     update: { role: Role.OWNER, isActive: true },
     create: {
+      organizationId: orgId,
       email: testAdminEmail,
       name: "Closing Test Admin",
       role: Role.OWNER,
@@ -109,6 +114,7 @@ async function runClosingServiceTests() {
     where: { email: testCashierEmail },
     update: { role: Role.CASHIER, isActive: true },
     create: {
+      organizationId: orgId,
       email: testCashierEmail,
       name: "Closing Test Cashier",
       role: Role.CASHIER,
@@ -128,21 +134,27 @@ async function runClosingServiceTests() {
   }
 
   const testBrand = await prisma.brand.upsert({
-    where: { name: "Test Brand Closing" },
+    where: { organizationId_name: { organizationId: orgId, name: "Test Brand Closing" } },
     update: { isActive: true },
-    create: { name: "Test Brand Closing", isActive: true },
+    create: { organizationId: orgId, name: "Test Brand Closing", isActive: true },
   });
 
   const testPlatform = await prisma.platform.upsert({
-    where: { name: "Test Direct Closing" },
+    where: { organizationId_name: { organizationId: orgId, name: "Test Direct Closing" } },
     update: { isActive: true },
-    create: { name: "Test Direct Closing", isActive: true },
+    create: {
+      organizationId: orgId,
+      name: "Test Direct Closing",
+      key: "test-direct-closing",
+      isActive: true,
+    },
   });
 
   const testCustomer = await prisma.customer.upsert({
-    where: { phone: "01099998888" },
+    where: { organizationId_phone: { organizationId: orgId, phone: "01099998888" } },
     update: { isActive: true },
     create: {
+      organizationId: orgId,
       name: "Closing Test Customer",
       phone: "01099998888",
       address: "123 Test St",
@@ -155,6 +167,7 @@ async function runClosingServiceTests() {
     update: { isActive: true },
     create: {
       id: "cat-test-closing",
+      organizationId: orgId,
       name: "Rolls Test",
       brandId: testBrand.id,
       isActive: true,
@@ -166,6 +179,7 @@ async function runClosingServiceTests() {
     update: { isActive: true, price: 150 },
     create: {
       id: "prod-test-closing",
+      organizationId: orgId,
       name: "Test Sushi Roll",
       price: 150,
       categoryId: testCategory.id,
@@ -174,9 +188,10 @@ async function runClosingServiceTests() {
   });
 
   const testExpenseType = await prisma.expenseType.upsert({
-    where: { name: "مصروف تجريبي شيفت" },
+    where: { organizationId_name: { organizationId: orgId, name: "مصروف تجريبي شيفت" } },
     update: {},
     create: {
+      organizationId: orgId,
       name: "مصروف تجريبي شيفت",
       isDefault: false,
       createdBy: userAdmin.id,
@@ -190,10 +205,10 @@ async function runClosingServiceTests() {
   // ─────────────────────────────────────────────────────────────────────────────
   console.log("\n📍 [Step 3/5] Testing shift opening, active check, and duplicate guard...");
 
-  const openShiftCheckBefore = await getCurrentOpenShift(userCashier.id);
+  const openShiftCheckBefore = await getCurrentOpenShift(orgId, userCashier.id);
   assert.strictEqual(openShiftCheckBefore, null, "Should not have any open shift initially");
 
-  const openedShift = await openShift(userCashier.id);
+  const openedShift = await openShift(orgId, userCashier.id);
   assert(openedShift.id, "Shift must have an ID");
   assert.strictEqual(openedShift.cashierId, userCashier.id);
   assert.strictEqual(openedShift.closedAt, null);
@@ -212,14 +227,14 @@ async function runClosingServiceTests() {
   assert.strictEqual(shiftAudit.userId, userCashier.id);
 
   // Check getCurrentOpenShift returns this shift
-  const currentOpen = await getCurrentOpenShift(userCashier.id);
+  const currentOpen = await getCurrentOpenShift(orgId, userCashier.id);
   assert(currentOpen, "getCurrentOpenShift must return the active shift");
   assert.strictEqual(currentOpen.id, openedShift.id);
 
   // Re-opening while one is open must fail with SHIFT_ALREADY_OPEN
   await assert.rejects(
     async () => {
-      await openShift(userCashier.id);
+      await openShift(orgId, userCashier.id);
     },
     /SHIFT_ALREADY_OPEN/
   );
@@ -234,6 +249,7 @@ async function runClosingServiceTests() {
   // Order 1: Cash Order (Subtotal: 300, Discount: 50, DeliveryFee: 30 -> Total: 280)
   const order1 = await prisma.order.create({
     data: {
+      organizationId: orgId,
       orderNumber: `ORD-TEST-CLS-01-${Date.now()}`,
       platformId: testPlatform.id,
       brandId: testBrand.id,
@@ -261,6 +277,7 @@ async function runClosingServiceTests() {
   // Order 2: Visa Order (Subtotal: 200, Discount: 0, DeliveryFee: 0 -> Total: 200)
   const order2 = await prisma.order.create({
     data: {
+      organizationId: orgId,
       orderNumber: `ORD-TEST-CLS-02-${Date.now()}`,
       platformId: testPlatform.id,
       brandId: testBrand.id,
@@ -288,6 +305,7 @@ async function runClosingServiceTests() {
   // Order 3: Cancelled Order (Subtotal: 150, Payment: CASH, Status: CANCELLED)
   const order3 = await prisma.order.create({
     data: {
+      organizationId: orgId,
       orderNumber: `ORD-TEST-CLS-03-${Date.now()}`,
       platformId: testPlatform.id,
       brandId: testBrand.id,
@@ -315,6 +333,7 @@ async function runClosingServiceTests() {
   // Expense 1: Operational Expense during shift (Quantity: 1, Value: 80)
   const expense1 = await prisma.expense.create({
     data: {
+      organizationId: orgId,
       expenseTypeId: testExpenseType.id,
       description: "بنزين دليفري ومشتريات طارئة",
       quantity: 1,
@@ -326,7 +345,7 @@ async function runClosingServiceTests() {
   });
 
   // Test Shift Preview
-  const preview = await getShiftPreview(openedShift.id);
+  const preview = await getShiftPreview(orgId, openedShift.id);
   assert.strictEqual(preview.shift.id, openedShift.id);
   assert.strictEqual(preview.ordersCount, 3);
   assert.strictEqual(preview.expensesCount, 1);
@@ -353,7 +372,7 @@ async function runClosingServiceTests() {
   console.log("\n📍 [Step 5/5] Testing shift closing, DailyClosing creation, audit log & queries...");
 
   const closingNotes = "إغلاق الوردية الصباحية ومطابقة النقدية بنجاح";
-  const closeResult = await closeShift(userCashier.id, openedShift.id, closingNotes);
+  const closeResult = await closeShift(userCashier.id, orgId, openedShift.id, closingNotes);
 
   assert(closeResult.shift.closedAt instanceof Date);
   assert.strictEqual(closeResult.closing.shiftId, openedShift.id);
@@ -379,25 +398,25 @@ async function runClosingServiceTests() {
   assert.strictEqual(closingAudit.userId, userCashier.id);
 
   // Verify shift is no longer open
-  const openShiftAfter = await getCurrentOpenShift(userCashier.id);
+  const openShiftAfter = await getCurrentOpenShift(orgId, userCashier.id);
   assert.strictEqual(openShiftAfter, null, "Cashier must have no open shift after closing");
 
   // Attempting to close again must fail
   await assert.rejects(
     async () => {
-      await closeShift(userCashier.id, openedShift.id);
+      await closeShift(userCashier.id, orgId, openedShift.id);
     },
     /SHIFT_ALREADY_CLOSED/
   );
 
   // Test getDailyClosingById
-  const fetchedClosing = await getDailyClosingById(closeResult.closing.id);
+  const fetchedClosing = await getDailyClosingById(orgId, closeResult.closing.id);
   assert(fetchedClosing, "getDailyClosingById must return the closing");
   assert.strictEqual(fetchedClosing.id, closeResult.closing.id);
   assert.strictEqual(fetchedClosing.shift.cashier.id, userCashier.id);
 
   // Test listDailyClosings with cashier filter
-  const listResult = await listDailyClosings({ cashierId: userCashier.id });
+  const listResult = await listDailyClosings(orgId, { cashierId: userCashier.id });
   assert(listResult.totalCount >= 1, "Must list at least 1 closing");
   const foundClosing = listResult.closings.find((c) => c.id === closeResult.closing.id);
   assert(foundClosing, "Closed shift closing must appear in list");

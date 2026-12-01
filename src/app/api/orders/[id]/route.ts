@@ -11,7 +11,7 @@ export async function GET(
     if (isResponse(user)) return user;
 
     const { id } = await params;
-    const order = await getOrderById(id);
+    const order = await getOrderById(user.organizationId, id);
     if (!order) {
       return apiError("NOT_FOUND", "Order not found", 404);
     }

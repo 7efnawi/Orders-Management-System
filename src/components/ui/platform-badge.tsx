@@ -5,6 +5,7 @@ import { PlatformLogo } from "@/components/ui/platform-logo";
 
 export interface PlatformBadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   platformName?: string | null;
+  hexColor?: string | null;
   size?: "sm" | "md" | "lg";
   variant?: "solid" | "subtle" | "outline";
   showLogo?: boolean;
@@ -14,6 +15,7 @@ export interface PlatformBadgeProps extends React.HTMLAttributes<HTMLSpanElement
 
 export function PlatformBadge({
   platformName,
+  hexColor,
   size = "md",
   variant = "subtle",
   showLogo = true,
@@ -21,7 +23,7 @@ export function PlatformBadge({
   className,
   ...props
 }: PlatformBadgeProps) {
-  const token = getPlatformToken(platformName);
+  const token = getPlatformToken(platformName, hexColor ? { hexColor } : undefined);
 
   const sizeStyles = {
     sm: "text-xs h-6 px-2 gap-1.5",

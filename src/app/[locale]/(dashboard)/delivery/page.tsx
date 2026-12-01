@@ -17,8 +17,8 @@ export default async function DeliveryPage({
   if (user.role === "CASHIER") redirect("/");
 
   const [rawZones, rawDrivers] = await Promise.all([
-    listDeliveryZones(true),
-    listDeliveryDrivers(true),
+    listDeliveryZones(user.organizationId, true),
+    listDeliveryDrivers(user.organizationId, true),
   ]);
 
   const initialZones = rawZones.map((z) => ({

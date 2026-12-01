@@ -98,6 +98,16 @@ export function ReportsKpiGrid({ summary, comparison, formatCurrency }: ReportsK
               <span className="font-semibold text-foreground tabular-nums">
                 {formatCurrency(summary.grossSales)}
               </span>
+              {summary.totalTax > 0 && (
+                <span className="text-sky-600 dark:text-sky-400 font-medium">
+                  (+{formatCurrency(summary.totalTax)} tax)
+                </span>
+              )}
+              {summary.totalCommissions > 0 && (
+                <span className="text-rose-600 dark:text-rose-400 font-medium">
+                  (-{formatCurrency(summary.totalCommissions)} comm)
+                </span>
+              )}
               {summary.totalDiscounts > 0 && (
                 <span className="text-amber-600 dark:text-amber-400 font-medium">
                   (-{formatCurrency(summary.totalDiscounts)})

@@ -43,7 +43,8 @@ export async function PATCH(
       user.id,
       id,
       { ...body, tempPassword },
-      user.role
+      user.role,
+      user.organizationId
     );
     return NextResponse.json({ user: updatedUser, tempPassword });
   });
@@ -58,7 +59,7 @@ export async function DELETE(
     if (isResponse(user)) return user;
 
     const { id } = await params;
-    const deletedUser = await deleteUser(user.id, user.role, id);
+    const deletedUser = await deleteUser(user.id, user.role, id, user.organizationId);
     return NextResponse.json({ user: deletedUser, ok: true });
   });
 }

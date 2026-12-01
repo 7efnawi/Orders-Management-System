@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
+import { assertTenantScope } from "@/lib/auth";
 
 // طبقة خدمات المصروفات (أنواع المصروفات وتسجيل وحصر وتعديل المصروفات) — Directives §2, §3, §4
 // Single source of truth لكافة عمليات إدارة المصروفات مع تسجيل الـ AuditLog ذرّيًا
@@ -67,9 +68,10 @@ function normalizeExpenseDate(d?: string | Date): Date {
 /**
  * بذر الأنواع الافتراضية العشرين في حال عدم وجودها
  */
-export async function seedDefaultExpenseTypes(): Promise<number> {
+export async function seedDefaultExpenseTypes(organizationId: string): Promise<number> {
   const result = await prisma.expenseType.createMany({
     data: DEFAULT_EXPENSE_TYPES.map((name) => ({
+      organizationId,
       name,
       isDefault: true,
     })),
@@ -82,9 +84,10 @@ export async function seedDefaultExpenseTypes(): Promise<number> {
  * جلب جميع أنواع المصروفات مع ضمان وجود الأنواع الافتراضية
  * مرتبة حسب الافتراضي أولاً ثم الاسم أبجديًا
  */
-export async function listExpenseTypes() {
-  await seedDefaultExpenseTypes();
+export async function listExpenseTypes(organizationId: string) {
+  await seedDefaultExpenseTypes(organizationId);
   return prisma.expenseType.findMany({
+    where: { organizationId },
     orderBy: [{ isDefault: "desc" }, { name: "asc" }],
     include: {
       user: {
@@ -97,7 +100,11 @@ export async function listExpenseTypes() {
 /**
  * إنشاء نوع مصروف مخصص جديد مع تسجيل الـ Audit ذرّيًا
  */
-export async function createExpenseType(userId: string, name: string) {
+export async function createExpenseType(
+  userId: string,
+  organizationId: string,
+  name: string
+) {
   const trimmedName = name?.trim();
   if (!trimmedName) {
     throw new Error("INVALID_NAME: Expense type name is required");
@@ -107,7 +114,7 @@ export async function createExpenseType(userId: string, name: string) {
   }
 
   const existing = await prisma.expenseType.findUnique({
-    where: { name: trimmedName },
+    where: { organizationId_name: { organizationId, name: trimmedName } },
   });
   if (existing) {
     throw new Error("DUPLICATE_NAME: Expense type with this name already exists");
@@ -116,6 +123,7 @@ export async function createExpenseType(userId: string, name: string) {
   return prisma.$transaction(async (tx) => {
     const created = await tx.expenseType.create({
       data: {
+        organizationId,
         name: trimmedName,
         isDefault: false,
         createdBy: userId,
@@ -128,6 +136,7 @@ export async function createExpenseType(userId: string, name: string) {
     });
 
     await audit(tx, {
+      organizationId,
       userId,
       action: "CREATE",
       entityType: "ExpenseType",
@@ -146,7 +155,12 @@ export async function createExpenseType(userId: string, name: string) {
 /**
  * تعديل اسم نوع المصروف مع التحقق وتسجيل الـ Audit ذرّيًا
  */
-export async function updateExpenseType(userId: string, typeId: string, name: string) {
+export async function updateExpenseType(
+  userId: string,
+  organizationId: string,
+  typeId: string,
+  name: string
+) {
   const trimmedName = name?.trim();
   if (!trimmedName) {
     throw new Error("INVALID_NAME: Expense type name is required");
@@ -161,9 +175,11 @@ export async function updateExpenseType(userId: string, typeId: string, name: st
   if (!existing) {
     throw new Error("NOT_FOUND: Expense type not found");
   }
+  assertTenantScope(existing.organizationId, organizationId);
 
   const duplicate = await prisma.expenseType.findFirst({
     where: {
+      organizationId,
       name: trimmedName,
       NOT: { id: typeId },
     },
@@ -184,6 +200,7 @@ export async function updateExpenseType(userId: string, typeId: string, name: st
     });
 
     await audit(tx, {
+      organizationId,
       userId,
       action: "UPDATE",
       entityType: "ExpenseType",
@@ -199,7 +216,11 @@ export async function updateExpenseType(userId: string, typeId: string, name: st
 /**
  * حذف نوع المصروف مع التحقق من عدم وجود مصروفات مرتبطة وتسجيل الـ Audit ذرّيًا
  */
-export async function deleteExpenseType(userId: string, typeId: string) {
+export async function deleteExpenseType(
+  userId: string,
+  organizationId: string,
+  typeId: string
+) {
   if (!typeId?.trim()) {
     throw new Error("INVALID_TYPE_ID: Expense type ID is required");
   }
@@ -215,6 +236,7 @@ export async function deleteExpenseType(userId: string, typeId: string) {
   if (!existing) {
     throw new Error("NOT_FOUND: Expense type not found");
   }
+  assertTenantScope(existing.organizationId, organizationId);
 
   if (existing._count.expenses > 0) {
     throw new Error(
@@ -228,6 +250,7 @@ export async function deleteExpenseType(userId: string, typeId: string) {
     });
 
     await audit(tx, {
+      organizationId,
       userId,
       action: "CANCEL",
       entityType: "ExpenseType",
@@ -245,7 +268,11 @@ export async function deleteExpenseType(userId: string, typeId: string) {
 /**
  * تسجيل مصروف جديد مع التحقق وتسجيل الـ Audit ذرّيًا
  */
-export async function createExpense(userId: string, input: CreateExpenseInput) {
+export async function createExpense(
+  userId: string,
+  organizationId: string,
+  input: CreateExpenseInput
+) {
   if (!userId?.trim()) {
     throw new Error("INVALID_USER_ID: User ID is required");
   }
@@ -273,9 +300,11 @@ export async function createExpense(userId: string, input: CreateExpenseInput) {
     if (!expenseType) {
       throw new Error("NOT_FOUND: Expense type not found");
     }
+    assertTenantScope(expenseType.organizationId, organizationId);
 
     const created = await tx.expense.create({
       data: {
+        organizationId,
         expenseTypeId: input.expenseTypeId,
         description: trimmedDesc,
         quantity,
@@ -292,6 +321,7 @@ export async function createExpense(userId: string, input: CreateExpenseInput) {
     });
 
     await audit(tx, {
+      organizationId,
       userId,
       action: "CREATE",
       entityType: "Expense",
@@ -316,6 +346,7 @@ export async function createExpense(userId: string, input: CreateExpenseInput) {
  */
 export async function updateExpense(
   userId: string,
+  organizationId: string,
   expenseId: string,
   data: UpdateExpenseInput
 ) {
@@ -346,6 +377,7 @@ export async function updateExpense(
     if (!before) {
       throw new Error("NOT_FOUND: Expense not found");
     }
+    assertTenantScope(before.organizationId, organizationId);
 
     if (data.expenseTypeId && data.expenseTypeId !== before.expenseTypeId) {
       const typeExists = await tx.expenseType.findUnique({
@@ -354,6 +386,7 @@ export async function updateExpense(
       if (!typeExists) {
         throw new Error("NOT_FOUND: New expense type not found");
       }
+      assertTenantScope(typeExists.organizationId, organizationId);
     }
 
     const patch: Prisma.ExpenseUpdateInput = {};
@@ -377,6 +410,7 @@ export async function updateExpense(
     });
 
     await audit(tx, {
+      organizationId,
       userId,
       action: "UPDATE",
       entityType: "Expense",
@@ -406,7 +440,11 @@ export async function updateExpense(
 /**
  * حذف مصروف مع تسجيل الـ Audit ذرّيًا
  */
-export async function deleteExpense(userId: string, expenseId: string) {
+export async function deleteExpense(
+  userId: string,
+  organizationId: string,
+  expenseId: string
+) {
   if (!userId?.trim()) {
     throw new Error("INVALID_USER_ID: User ID is required");
   }
@@ -422,12 +460,14 @@ export async function deleteExpense(userId: string, expenseId: string) {
     if (!before) {
       throw new Error("NOT_FOUND: Expense not found");
     }
+    assertTenantScope(before.organizationId, organizationId);
 
     await tx.expense.delete({
       where: { id: expenseId },
     });
 
     await audit(tx, {
+      organizationId,
       userId,
       action: "CANCEL",
       entityType: "Expense",
@@ -451,7 +491,10 @@ export async function deleteExpense(userId: string, expenseId: string) {
 /**
  * جلب وتصفية المصروفات مع حساب الإجمالي والعدد الكلي
  */
-export async function listExpenses(filters: ExpenseListFilters = {}) {
+export async function listExpenses(
+  organizationId: string,
+  filters: ExpenseListFilters = {}
+) {
   let dateRangeWhere: Prisma.DateTimeFilter | undefined = undefined;
 
   if (filters.date) {
@@ -475,6 +518,7 @@ export async function listExpenses(filters: ExpenseListFilters = {}) {
   }
 
   const where: Prisma.ExpenseWhereInput = {
+    organizationId,
     ...(dateRangeWhere ? { date: dateRangeWhere } : {}),
     ...(filters.expenseTypeId ? { expenseTypeId: filters.expenseTypeId } : {}),
     ...(filters.createdBy ? { createdBy: filters.createdBy } : {}),
@@ -513,10 +557,10 @@ export async function listExpenses(filters: ExpenseListFilters = {}) {
 /**
  * جلب تفاصيل مصروف محدد بالـ ID
  */
-export async function getExpenseById(id: string) {
+export async function getExpenseById(organizationId: string, id: string) {
   if (!id?.trim()) return null;
-  return prisma.expense.findUnique({
-    where: { id },
+  return prisma.expense.findFirst({
+    where: { id, organizationId },
     include: {
       expenseType: true,
       user: {

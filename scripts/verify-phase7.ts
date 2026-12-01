@@ -23,12 +23,15 @@ import {
   listExpenseTypes,
   createExpense,
 } from "../src/services/expenses";
+import { ensureDefaultOrganization } from "../src/services/organization";
 
 console.log("================================================================================");
 console.log("🚀 STARTING PHASE 7 AUTOMATED VERIFICATION & SHIFT CLOSING SUBSYSTEM VALIDATION");
 console.log("================================================================================\n");
 
 async function runPhase7Verification() {
+  const org = await ensureDefaultOrganization();
+  const orgId = org.id;
   const testCashierEmail = "cashier-verify-phase7@sushi.local";
   const testBrandName = "Phase 7 Verification Brand";
   const testPlatformName = "Phase 7 Direct Platform";
@@ -45,6 +48,7 @@ async function runPhase7Verification() {
     where: { email: testCashierEmail },
     update: { role: Role.CASHIER, isActive: true },
     create: {
+      organizationId: orgId,
       email: testCashierEmail,
       name: "Phase 7 Verification Cashier",
       role: Role.CASHIER,
@@ -65,9 +69,9 @@ async function runPhase7Verification() {
 
   // 2. Brand & Category
   const brand = await prisma.brand.upsert({
-    where: { name: testBrandName },
+    where: { organizationId_name: { organizationId: orgId, name: testBrandName } },
     update: { isActive: true },
-    create: { name: testBrandName, isActive: true },
+    create: { organizationId: orgId, name: testBrandName, isActive: true },
   });
 
   const category = await prisma.category.upsert({
@@ -75,6 +79,7 @@ async function runPhase7Verification() {
     update: { isActive: true, brandId: brand.id },
     create: {
       id: "cat-verify-phase7",
+      organizationId: orgId,
       name: "Phase 7 Special Rolls",
       brandId: brand.id,
       isActive: true,
@@ -90,6 +95,7 @@ async function runPhase7Verification() {
     update: { isActive: true, price: 100, categoryId: category.id },
     create: {
       id: "prod-verify-phase7-1",
+      organizationId: orgId,
       name: "Salmon Philadelphia Roll (P7)",
       price: 100,
       categoryId: category.id,
@@ -102,6 +108,7 @@ async function runPhase7Verification() {
     update: { isActive: true, price: 100, categoryId: category.id },
     create: {
       id: "prod-verify-phase7-2",
+      organizationId: orgId,
       name: "Crispy Shrimp Roll (P7)",
       price: 100,
       categoryId: category.id,
@@ -114,6 +121,7 @@ async function runPhase7Verification() {
     update: { isActive: true, price: 50, categoryId: category.id },
     create: {
       id: "prod-verify-phase7-3",
+      organizationId: orgId,
       name: "Spicy Tuna Nigiri (P7)",
       price: 50,
       categoryId: category.id,
@@ -123,22 +131,27 @@ async function runPhase7Verification() {
 
   // 4. Platform
   const platform = await prisma.platform.upsert({
-    where: { name: testPlatformName },
+    where: { organizationId_name: { organizationId: orgId, name: testPlatformName } },
     update: { isActive: true },
-    create: { name: testPlatformName, isActive: true },
+    create: {
+      organizationId: orgId,
+      name: testPlatformName,
+      key: "phase-7-direct-platform",
+      isActive: true,
+    },
   });
 
   // 5. Delivery Zones (Zone 1: 30 EGP, Zone 2: 20 EGP)
   const zone1 = await prisma.deliveryZone.upsert({
-    where: { name: testZone1Name },
+    where: { organizationId_name: { organizationId: orgId, name: testZone1Name } },
     update: { fee: 30, isActive: true },
-    create: { name: testZone1Name, fee: 30, isActive: true },
+    create: { organizationId: orgId, name: testZone1Name, fee: 30, isActive: true },
   });
 
   const zone2 = await prisma.deliveryZone.upsert({
-    where: { name: testZone2Name },
+    where: { organizationId_name: { organizationId: orgId, name: testZone2Name } },
     update: { fee: 20, isActive: true },
-    create: { name: testZone2Name, fee: 20, isActive: true },
+    create: { organizationId: orgId, name: testZone2Name, fee: 20, isActive: true },
   });
 
   // 6. Delivery Driver (OWN driver type so zone fee is collected)
@@ -147,6 +160,7 @@ async function runPhase7Verification() {
     update: { isActive: true, type: DriverType.OWN },
     create: {
       id: "driver-verify-phase7",
+      organizationId: orgId,
       name: "Phase 7 Verification Driver",
       type: DriverType.OWN,
       isActive: true,
@@ -154,8 +168,8 @@ async function runPhase7Verification() {
   });
 
   // 7. Expense Types
-  await seedDefaultExpenseTypes();
-  const expenseTypes = await listExpenseTypes();
+  await seedDefaultExpenseTypes(orgId);
+  const expenseTypes = await listExpenseTypes(orgId);
   const drinksExpenseType = expenseTypes.find((t) => t.name === "مشروبات");
   const cleaningExpenseType = expenseTypes.find((t) => t.name === "أدوات نظافة");
 
@@ -169,10 +183,10 @@ async function runPhase7Verification() {
   // ─────────────────────────────────────────────────────────────────────────────
   console.log("\n📍 [Step 2/8] Cashier opening a new shift & verifying atomic AuditLog...");
 
-  const openShiftInitial = await getCurrentOpenShift(cashierUser.id);
+  const openShiftInitial = await getCurrentOpenShift(orgId, cashierUser.id);
   assert.strictEqual(openShiftInitial, null, "Cashier should not have any open shift initially");
 
-  const openedShift = await openShift(cashierUser.id);
+  const openedShift = await openShift(orgId, cashierUser.id);
   assert.ok(openedShift.id, "Opened shift must have an ID");
   assert.strictEqual(openedShift.cashierId, cashierUser.id);
   assert.strictEqual(openedShift.closedAt, null, "Newly opened shift must have closedAt = null");
@@ -203,7 +217,7 @@ async function runPhase7Verification() {
 
   await assert.rejects(
     async () => {
-      await openShift(cashierUser.id);
+      await openShift(orgId, cashierUser.id);
     },
     (err: Error) => {
       assert.ok(
@@ -223,7 +237,7 @@ async function runPhase7Verification() {
 
   // Order 1: Cash payment, 2 products (2 x 100 = 200), Zone 1 fee 30 -> Total = 230
   const order1 = await createOrder(
-    { id: cashierUser.id, role: Role.CASHIER },
+    { id: cashierUser.id, role: Role.CASHIER, organizationId: orgId },
     {
       platformId: platform.id,
       brandId: brand.id,
@@ -249,7 +263,7 @@ async function runPhase7Verification() {
 
   // Order 2: Visa payment, 1 product (1 x 100 = 100), Zone 2 fee 20 -> Total = 120
   const order2 = await createOrder(
-    { id: cashierUser.id, role: Role.CASHIER },
+    { id: cashierUser.id, role: Role.CASHIER, organizationId: orgId },
     {
       platformId: platform.id,
       brandId: brand.id,
@@ -275,7 +289,7 @@ async function runPhase7Verification() {
 
   // Order 3: Cash payment, 1 product (1 x 50 = 50), then cancelled
   const order3 = await createOrder(
-    { id: cashierUser.id, role: Role.CASHIER },
+    { id: cashierUser.id, role: Role.CASHIER, organizationId: orgId },
     {
       platformId: platform.id,
       brandId: brand.id,
@@ -297,6 +311,7 @@ async function runPhase7Verification() {
   // Cancel Order 3
   const cancelledOrder3 = await transitionOrderStatus(
     cashierUser.id,
+    orgId,
     order3.id,
     OrderStatus.CANCELLED,
     CancelReason.CUSTOMER_CHANGED_MIND
@@ -314,7 +329,7 @@ async function runPhase7Verification() {
 
   const todayStr = new Date().toISOString().split("T")[0];
 
-  const expense1 = await createExpense(cashierUser.id, {
+  const expense1 = await createExpense(cashierUser.id, orgId, {
     expenseTypeId: drinksExpenseType.id,
     description: "مشروبات وضيافة الوردية",
     quantity: 1,
@@ -323,7 +338,7 @@ async function runPhase7Verification() {
   });
   assert.strictEqual(Number(expense1.value), 40);
 
-  const expense2 = await createExpense(cashierUser.id, {
+  const expense2 = await createExpense(cashierUser.id, orgId, {
     expenseTypeId: cleaningExpenseType.id,
     description: "أدوات نظافة للمطبخ والصالة",
     quantity: 1,
@@ -340,7 +355,7 @@ async function runPhase7Verification() {
   // ─────────────────────────────────────────────────────────────────────────────
   console.log("\n📍 [Step 6/8] Verifying live shift financial preview (getShiftPreview)...");
 
-  const preview = await getShiftPreview(openedShift.id);
+  const preview = await getShiftPreview(orgId, openedShift.id);
 
   assert.strictEqual(preview.shift.id, openedShift.id);
   assert.strictEqual(preview.ordersCount, 3, "Total orders in shift preview must be 3");
@@ -371,7 +386,7 @@ async function runPhase7Verification() {
   console.log("\n📍 [Step 7/8] Cashier closing shift with notes & verifying DailyClosing record and AuditLog...");
 
   const closingNotes = "تم مطابقة الخزنة ولا يوجد عجز";
-  const closeResult = await closeShift(cashierUser.id, openedShift.id, closingNotes);
+  const closeResult = await closeShift(cashierUser.id, orgId, openedShift.id, closingNotes);
 
   // Verify Shift update
   assert.ok(closeResult.shift.closedAt instanceof Date, "Shift.closedAt must be populated");
@@ -416,12 +431,12 @@ async function runPhase7Verification() {
   assert.strictEqual(auditClosingVal.totalOrders, 3);
 
   // Verify shift is closed and cannot be reclosed
-  const openShiftAfter = await getCurrentOpenShift(cashierUser.id);
+  const openShiftAfter = await getCurrentOpenShift(orgId, cashierUser.id);
   assert.strictEqual(openShiftAfter, null, "Cashier must have no open shift after closing");
 
   await assert.rejects(
     async () => {
-      await closeShift(cashierUser.id, openedShift.id);
+      await closeShift(cashierUser.id, orgId, openedShift.id);
     },
     /SHIFT_ALREADY_CLOSED/
   );
@@ -436,7 +451,7 @@ async function runPhase7Verification() {
   console.log("\n📍 [Step 8/8] Testing historical closings queries (listDailyClosings & getDailyClosingById)...");
 
   // 1. Query by closing ID
-  const fetchedClosing = await getDailyClosingById(closing.id);
+  const fetchedClosing = await getDailyClosingById(orgId, closing.id);
   assert.ok(fetchedClosing, "getDailyClosingById must return the closing");
   assert.strictEqual(fetchedClosing.id, closing.id);
   assert.strictEqual(fetchedClosing.shift.cashier.id, cashierUser.id);
@@ -444,7 +459,7 @@ async function runPhase7Verification() {
   assert.strictEqual(fetchedClosing.notes, closingNotes);
 
   // 2. Query list filtered by cashier
-  const listByCashier = await listDailyClosings({ cashierId: cashierUser.id });
+  const listByCashier = await listDailyClosings(orgId, { cashierId: cashierUser.id });
   assert.ok(listByCashier.totalCount >= 1, "listDailyClosings must return at least 1 record for cashier");
   const foundInList = listByCashier.closings.find((c) => c.id === closing.id);
   assert.ok(foundInList, "Closed record must appear in listDailyClosings");
@@ -453,7 +468,7 @@ async function runPhase7Verification() {
   assert.strictEqual(Number(foundInList.netCash), 160);
 
   // 3. Query list filtered by date
-  const listByDate = await listDailyClosings({ date: todayStr });
+  const listByDate = await listDailyClosings(orgId, { date: todayStr });
   assert.ok(listByDate.totalCount >= 1, "listDailyClosings by date must return at least 1 record");
   assert.ok(listByDate.closings.some((c) => c.id === closing.id), "Closing must appear in date-filtered list");
 

@@ -34,7 +34,13 @@ export async function PATCH(
       }
     }
 
-    const updated = await transitionOrderStatus(user.id, id, status, cancelReason);
+    const updated = await transitionOrderStatus(
+      user.id,
+      user.organizationId,
+      id,
+      status,
+      cancelReason
+    );
     return NextResponse.json(updated);
   });
 }

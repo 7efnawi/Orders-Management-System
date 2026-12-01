@@ -8,18 +8,21 @@ import {
   DiscountStatus,
 } from "@prisma/client";
 import { prisma } from "../src/lib/prisma";
+import { ensureDefaultOrganization } from "../src/services/organization";
 
 async function main() {
   console.log("🍣 Starting realistic dark kitchen dataset seeding...");
+  const org = await ensureDefaultOrganization();
+  const orgId = org.id;
 
   // 1. Brands
   const brandsData = ["Flower", "Mastery", "Niwa", "Tobiko"];
   const brands: any[] = [];
   for (const name of brandsData) {
     const brand = await prisma.brand.upsert({
-      where: { name },
+      where: { organizationId_name: { organizationId: orgId, name } },
       update: { isActive: true },
-      create: { name, isActive: true },
+      create: { organizationId: orgId, name, isActive: true },
     });
     brands.push(brand);
   }
@@ -28,10 +31,11 @@ async function main() {
   const platformsData = ["Talabat", "elmenus", "InstaShop", "Harry App", "Facebook", "Phone"];
   const platforms: any[] = [];
   for (const name of platformsData) {
+    const key = name.toLowerCase().replace(/\s+/g, "");
     const platform = await prisma.platform.upsert({
-      where: { name },
+      where: { organizationId_name: { organizationId: orgId, name } },
       update: { isActive: true },
-      create: { name, isActive: true },
+      create: { organizationId: orgId, name, key, isActive: true },
     });
     platforms.push(platform);
   }
@@ -41,6 +45,7 @@ async function main() {
     where: { email: "manager@sushiflower.local" },
     update: { name: "حسام الجيار (مدير التشغيل)", role: Role.MANAGER, isActive: true },
     create: {
+      organizationId: orgId,
       email: "manager@sushiflower.local",
       name: "حسام الجيار (مدير التشغيل)",
       role: Role.MANAGER,
@@ -59,7 +64,7 @@ async function main() {
     const cashier = await prisma.user.upsert({
       where: { email: c.email },
       update: { name: c.name, role: Role.CASHIER, isActive: true },
-      create: { email: c.email, name: c.name, role: Role.CASHIER, isActive: true },
+      create: { organizationId: orgId, email: c.email, name: c.name, role: Role.CASHIER, isActive: true },
     });
     cashiers.push(cashier);
   }
@@ -74,10 +79,10 @@ async function main() {
 
   const zones: any[] = [];
   for (const z of zonesData) {
-    let zone = await prisma.deliveryZone.findFirst({ where: { name: z.name } });
+    let zone = await prisma.deliveryZone.findFirst({ where: { organizationId: orgId, name: z.name } });
     if (!zone) {
       zone = await prisma.deliveryZone.create({
-        data: { name: z.name, fee: z.fee, isActive: true },
+        data: { organizationId: orgId, name: z.name, fee: z.fee, isActive: true },
       });
     }
     zones.push(zone);
@@ -91,10 +96,10 @@ async function main() {
 
   const drivers: any[] = [];
   for (const d of driversData) {
-    let driver = await prisma.deliveryDriver.findFirst({ where: { name: d.name } });
+    let driver = await prisma.deliveryDriver.findFirst({ where: { organizationId: orgId, name: d.name } });
     if (!driver) {
       driver = await prisma.deliveryDriver.create({
-        data: { name: d.name, type: DriverType.APP, isActive: true },
+        data: { organizationId: orgId, name: d.name, type: DriverType.APP, isActive: true },
       });
     }
     drivers.push(driver);
@@ -114,10 +119,12 @@ async function main() {
 
   const customers: any[] = [];
   for (const c of customersData) {
-    let customer = await prisma.customer.findUnique({ where: { phone: c.phone } });
+    let customer = await prisma.customer.findUnique({
+      where: { organizationId_phone: { organizationId: orgId, phone: c.phone } },
+    });
     if (!customer) {
       customer = await prisma.customer.create({
-        data: { name: c.name, phone: c.phone, address: c.address },
+        data: { organizationId: orgId, name: c.name, phone: c.phone, address: c.address },
       });
     }
     customers.push(customer);
@@ -154,21 +161,22 @@ async function main() {
     const list: any[] = [];
     for (const cat of categoriesData) {
       let category = await prisma.category.findFirst({
-        where: { brandId: brand.id, name: cat.name },
+        where: { organizationId: orgId, brandId: brand.id, name: cat.name },
       });
       if (!category) {
         category = await prisma.category.create({
-          data: { brandId: brand.id, name: cat.name, sortOrder: 0 },
+          data: { organizationId: orgId, brandId: brand.id, name: cat.name, sortOrder: 0 },
         });
       }
 
       for (const prod of productsData.filter((p) => p.category === cat.name)) {
         let product = await prisma.product.findFirst({
-          where: { categoryId: category.id, name: prod.name },
+          where: { organizationId: orgId, categoryId: category.id, name: prod.name },
         });
         if (!product) {
           product = await prisma.product.create({
             data: {
+              organizationId: orgId,
               categoryId: category.id,
               name: prod.name,
               price: prod.price,
@@ -193,10 +201,10 @@ async function main() {
 
   const expenseTypes: any[] = [];
   for (const et of expenseTypesData) {
-    let type = await prisma.expenseType.findFirst({ where: { name: et.name } });
+    let type = await prisma.expenseType.findFirst({ where: { organizationId: orgId, name: et.name } });
     if (!type) {
       type = await prisma.expenseType.create({
-        data: { name: et.name, isDefault: true, createdBy: manager.id },
+        data: { organizationId: orgId, name: et.name, isDefault: true, createdBy: manager.id },
       });
     }
     expenseTypes.push(type);
@@ -211,6 +219,7 @@ async function main() {
     const val = [650, 1200, 2400, 3100, 850, 1500][i % 6];
     await prisma.expense.create({
       data: {
+        organizationId: orgId,
         expenseTypeId: type.id,
         description: `توريد دوري: ${type.name}`,
         quantity: 1,
@@ -312,6 +321,7 @@ async function main() {
 
     await prisma.order.create({
       data: {
+        organizationId: orgId,
         orderNumber,
         externalId: platform.name !== "Phone" ? `EXT-${Math.floor(100000 + Math.random() * 900000)}` : null,
         brandId: brand.id,

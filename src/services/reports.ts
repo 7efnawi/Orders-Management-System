@@ -115,7 +115,10 @@ function getPreviousDateRange(startDate: string, endDate: string): { prevStart: 
  * Service function to retrieve aggregated reports and analytics data.
  * Pure Read-only operation: No audit logs written.
  */
-export async function getReportsData(filters: ReportsFilter = {}): Promise<ReportsPayload> {
+export async function getReportsData(
+  organizationId: string,
+  filters: ReportsFilter = {}
+): Promise<ReportsPayload> {
   const defaults = getDefaultDateRange();
   const startDate = filters.startDate?.trim() || defaults.startDate;
   const endDate = filters.endDate?.trim() || defaults.endDate;
@@ -142,6 +145,7 @@ export async function getReportsData(filters: ReportsFilter = {}): Promise<Repor
   const [orders, expenses, prevOrders, prevExpenses] = await Promise.all([
     prisma.order.findMany({
       where: {
+        organizationId,
         createdAt: {
           gte: orderStart,
           lte: orderEnd,
@@ -157,6 +161,8 @@ export async function getReportsData(filters: ReportsFilter = {}): Promise<Repor
         discount: true,
         discountStatus: true,
         deliveryFee: true,
+        taxAmount: true,
+        platformCommission: true,
         createdAt: true,
         brand: { select: { name: true } },
         platform: { select: { name: true } },
@@ -175,6 +181,7 @@ export async function getReportsData(filters: ReportsFilter = {}): Promise<Repor
     }),
     prisma.expense.findMany({
       where: {
+        organizationId,
         date: {
           gte: expenseStart,
           lte: expenseEnd,
@@ -189,6 +196,7 @@ export async function getReportsData(filters: ReportsFilter = {}): Promise<Repor
     }),
     prisma.order.findMany({
       where: {
+        organizationId,
         createdAt: {
           gte: prevOrderStart,
           lte: prevOrderEnd,
@@ -204,11 +212,14 @@ export async function getReportsData(filters: ReportsFilter = {}): Promise<Repor
         discount: true,
         discountStatus: true,
         deliveryFee: true,
+        taxAmount: true,
+        platformCommission: true,
         createdAt: true,
       },
     }),
     prisma.expense.findMany({
       where: {
+        organizationId,
         date: {
           gte: prevExpenseStart,
           lte: prevExpenseEnd,
@@ -231,6 +242,8 @@ export async function getReportsData(filters: ReportsFilter = {}): Promise<Repor
     discount: o.discount,
     discountStatus: o.discountStatus,
     deliveryFee: o.deliveryFee,
+    taxAmount: o.taxAmount,
+    platformCommission: o.platformCommission,
     createdAt: o.createdAt,
     brandName: o.brand.name,
     platformName: o.platform.name,
@@ -253,6 +266,8 @@ export async function getReportsData(filters: ReportsFilter = {}): Promise<Repor
     discount: o.discount,
     discountStatus: o.discountStatus,
     deliveryFee: o.deliveryFee,
+    taxAmount: o.taxAmount,
+    platformCommission: o.platformCommission,
     createdAt: o.createdAt,
   }));
 
@@ -273,7 +288,7 @@ export async function getReportsData(filters: ReportsFilter = {}): Promise<Repor
   const summary = calculateSalesSummary(reportOrders, reportExpenses);
   const previousSummary = calculateSalesSummary(reportPrevOrders, reportPrevExpenses);
   const comparison = calculateSalesComparison(summary, previousSummary);
-  const platformBrand = groupSalesByPlatformBrand(reportOrders, true);
+  const platformBrand = groupSalesByPlatformBrand(reportOrders, false);
   const dailyBreakdown = buildDailyBreakdown(reportOrders, reportExpenses, startDate, endDate);
   const driverCash = calculateDriverCashCollection(reportOrders);
   const topProducts = calculateTopProducts(reportOrders, 10);
@@ -294,7 +309,10 @@ export async function getReportsData(filters: ReportsFilter = {}): Promise<Repor
 /**
  * Service function to retrieve Peak Hours analytics (hourly breakdown & 7x24 heatmap).
  */
-export async function getPeakHoursData(filters: ReportsFilter = {}): Promise<PeakHoursPayload> {
+export async function getPeakHoursData(
+  organizationId: string,
+  filters: ReportsFilter = {}
+): Promise<PeakHoursPayload> {
   const defaults = getDefaultDateRange();
   const startDate = filters.startDate?.trim() || defaults.startDate;
   const endDate = filters.endDate?.trim() || defaults.endDate;
@@ -306,6 +324,7 @@ export async function getPeakHoursData(filters: ReportsFilter = {}): Promise<Pea
 
   const orders = await prisma.order.findMany({
     where: {
+      organizationId,
       createdAt: {
         gte: orderStart,
         lte: orderEnd,
@@ -321,6 +340,8 @@ export async function getPeakHoursData(filters: ReportsFilter = {}): Promise<Pea
       discount: true,
       discountStatus: true,
       deliveryFee: true,
+      taxAmount: true,
+      platformCommission: true,
       createdAt: true,
     },
     orderBy: { createdAt: "asc" },
@@ -334,6 +355,8 @@ export async function getPeakHoursData(filters: ReportsFilter = {}): Promise<Pea
     discount: o.discount,
     discountStatus: o.discountStatus,
     deliveryFee: o.deliveryFee,
+    taxAmount: o.taxAmount,
+    platformCommission: o.platformCommission,
     createdAt: o.createdAt,
   }));
 
@@ -348,7 +371,10 @@ export async function getPeakHoursData(filters: ReportsFilter = {}): Promise<Pea
 /**
  * Service function to retrieve Employee performance and discounts log.
  */
-export async function getEmployeesData(filters: ReportsFilter = {}): Promise<EmployeesPayload> {
+export async function getEmployeesData(
+  organizationId: string,
+  filters: ReportsFilter = {}
+): Promise<EmployeesPayload> {
   const defaults = getDefaultDateRange();
   const startDate = filters.startDate?.trim() || defaults.startDate;
   const endDate = filters.endDate?.trim() || defaults.endDate;
@@ -360,6 +386,7 @@ export async function getEmployeesData(filters: ReportsFilter = {}): Promise<Emp
 
   const orders = await prisma.order.findMany({
     where: {
+      organizationId,
       createdAt: {
         gte: orderStart,
         lte: orderEnd,
@@ -377,6 +404,8 @@ export async function getEmployeesData(filters: ReportsFilter = {}): Promise<Emp
       discountStatus: true,
       discountReason: true,
       deliveryFee: true,
+      taxAmount: true,
+      platformCommission: true,
       createdAt: true,
       cashier: { select: { id: true, name: true } },
       approver: { select: { name: true } },
@@ -394,6 +423,8 @@ export async function getEmployeesData(filters: ReportsFilter = {}): Promise<Emp
     discountStatus: o.discountStatus,
     discountReason: o.discountReason,
     deliveryFee: o.deliveryFee,
+    taxAmount: o.taxAmount,
+    platformCommission: o.platformCommission,
     createdAt: o.createdAt,
     cashierId: o.cashier.id,
     cashierName: o.cashier.name,

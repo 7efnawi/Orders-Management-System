@@ -21,7 +21,7 @@ export async function PATCH(
     const { amount, reason } = discountSchema.parse(body);
 
     const updated = await requestDiscount(
-      { id: user.id, role: user.role },
+      { id: user.id, role: user.role, organizationId: user.organizationId },
       id,
       amount,
       reason

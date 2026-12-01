@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     if (isResponse(user)) return user;
 
     const body = createSchema.parse(await request.json());
-    const product = await createProduct(user.id, body);
+    const product = await createProduct(user.id, user.organizationId, body);
     return NextResponse.json(product, { status: 201 });
   });
 }

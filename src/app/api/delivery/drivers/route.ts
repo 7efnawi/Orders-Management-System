@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
       ? (rawType as DriverType)
       : undefined;
 
-    const drivers = await listDeliveryDrivers(includeInactive, type);
+    const drivers = await listDeliveryDrivers(user.organizationId, includeInactive, type);
     return NextResponse.json({ drivers });
   });
 }
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     if (isResponse(user)) return user;
 
     const body = createDriverSchema.parse(await request.json());
-    const driver = await createDeliveryDriver(user.id, body);
+    const driver = await createDeliveryDriver(user.id, user.organizationId, body);
     return NextResponse.json(driver, { status: 201 });
   });
 }

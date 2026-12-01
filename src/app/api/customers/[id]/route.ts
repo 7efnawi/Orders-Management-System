@@ -25,7 +25,7 @@ export async function GET(
     if (isResponse(user)) return user;
 
     const { id } = await params;
-    const customer = await getCustomerProfile(id);
+    const customer = await getCustomerProfile(user.organizationId, id);
     if (!customer) {
       return apiError("NOT_FOUND", "Customer not found", 404);
     }
@@ -45,7 +45,7 @@ export async function PATCH(
     const { id } = await params;
     const body = updateCustomerBodySchema.parse(await request.json());
 
-    const updatedCustomer = await updateCustomer(id, body, user.id);
+    const updatedCustomer = await updateCustomer(user.organizationId, id, body, user.id);
     return NextResponse.json({ customer: updatedCustomer });
   });
 }

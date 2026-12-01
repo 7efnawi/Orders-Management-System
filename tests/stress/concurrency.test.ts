@@ -26,7 +26,8 @@ async function runConcurrencySuite() {
     assert.ok(product, "Active product required for concurrency stress test");
     assert.ok(cashier, "Active cashier required for concurrency stress test");
 
-    const actor = { id: cashier.id, role: Role.CASHIER };
+    const organizationId = cashier.organizationId;
+    const actor = { id: cashier.id, role: Role.CASHIER, organizationId };
     const CONCURRENCY_LEVEL = 10;
     const testBatchId = `STRESS_${Date.now()}`;
 
@@ -80,6 +81,7 @@ async function runConcurrencySuite() {
       try {
         await transitionOrderStatus(
           cashier.id,
+          organizationId,
           order.id,
           OrderStatus.CANCELLED,
           CancelReason.OTHER

@@ -78,7 +78,7 @@ export function formatWhatsAppReceiptMessage(
   order: WhatsAppOrderPayload,
   storeInfo?: WhatsAppStoreInfo | null
 ): string {
-  const storeTitle = storeInfo?.storeName || "مطعم السوشي";
+  const storeTitle = storeInfo?.storeName || "المطعم";
   const cur = storeInfo?.currency || order.currency || "ج.م";
   const orderNum = order.orderNumber || "POS";
   
@@ -88,7 +88,7 @@ export function formatWhatsAppReceiptMessage(
   const lines: string[] = [];
 
   // 1. الترويسة
-  lines.push(`🍱 *طلبك من ${storeTitle}*`);
+  lines.push(`🍽️ *طلبك من ${storeTitle}*`);
   if (storeInfo?.receiptHeader) {
     lines.push(`_${storeInfo.receiptHeader}_`);
   }
@@ -106,7 +106,7 @@ export function formatWhatsAppReceiptMessage(
   lines.push("━━━━━━━━━━━━━━━━━━━━━");
 
   // 3. الأصناف المطلوبة
-  lines.push("🥢 *الأصناف المطلوبة:*");
+  lines.push("🛒 *الأصناف المطلوبة:*");
   if (order.items.length === 0) {
     lines.push("• (لا توجد أصناف)");
   } else {

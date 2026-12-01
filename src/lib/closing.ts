@@ -9,6 +9,7 @@ export interface OrderSummaryItem {
   paymentMethod: PaymentMethod | string;
   subtotal: DecimalLike;
   discount?: DecimalLike | null;
+  taxAmount?: DecimalLike | null;
   deliveryFee?: DecimalLike | null;
 }
 
@@ -97,8 +98,9 @@ export function calculateShiftSummary(
 
     const subtotal = toNumber(order.subtotal);
     const discount = Math.max(0, toNumber(order.discount));
+    const taxAmount = Math.max(0, toNumber(order.taxAmount));
     const deliveryFee = Math.max(0, toNumber(order.deliveryFee));
-    const orderTotal = Math.max(0, subtotal - discount + deliveryFee);
+    const orderTotal = Math.max(0, subtotal - discount + taxAmount + deliveryFee);
 
     totalDeliveryFees += deliveryFee;
 

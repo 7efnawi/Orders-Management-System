@@ -1,6 +1,7 @@
 import { Prisma, DriverType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
+import { assertTenantScope } from "@/lib/auth";
 
 // طبقة خدمات التوصيل (المناطق والمناديب وتعيين المناديب) — Directives §2, §3, §4
 // Single source of truth لكافة عمليات إدارة الدليفري مع تسجيل الـ AuditLog ذرّيًا
@@ -30,15 +31,19 @@ export interface UpdateDeliveryDriverInput {
 /**
  * جلب أو إنشاء السائق النظامي الافتراضي لطيار التطبيق أو شركة الشحن الخارجية
  */
-export async function getOrCreateSystemDriver(type: DriverType) {
+export async function getOrCreateSystemDriver(
+  organizationId: string,
+  type: DriverType
+) {
   const existing = await prisma.deliveryDriver.findFirst({
-    where: { type, isActive: true },
+    where: { organizationId, type, isActive: true },
   });
   if (existing) return existing;
 
   const defaultName = type === DriverType.APP ? "طيار التطبيق" : "شركة شحن خارجية";
   return prisma.deliveryDriver.create({
     data: {
+      organizationId,
       name: defaultName,
       type,
       isActive: true,
@@ -49,9 +54,15 @@ export async function getOrCreateSystemDriver(type: DriverType) {
 /**
  * جلب قائمة مناطق التوصيل مرتبة أبجديًا
  */
-export async function listDeliveryZones(includeInactive = false) {
+export async function listDeliveryZones(
+  organizationId: string,
+  includeInactive = false
+) {
   return prisma.deliveryZone.findMany({
-    where: includeInactive ? undefined : { isActive: true },
+    where: {
+      organizationId,
+      ...(includeInactive ? {} : { isActive: true }),
+    },
     orderBy: { name: "asc" },
   });
 }
@@ -61,6 +72,7 @@ export async function listDeliveryZones(includeInactive = false) {
  */
 export async function createDeliveryZone(
   userId: string,
+  organizationId: string,
   input: CreateDeliveryZoneInput
 ) {
   const trimmedName = input.name?.trim();
@@ -75,12 +87,14 @@ export async function createDeliveryZone(
   return prisma.$transaction(async (tx) => {
     const created = await tx.deliveryZone.create({
       data: {
+        organizationId,
         name: trimmedName,
         fee: new Prisma.Decimal(input.fee),
       },
     });
 
     await audit(tx, {
+      organizationId,
       userId,
       action: "CREATE",
       entityType: "DeliveryZone",
@@ -100,6 +114,7 @@ export async function createDeliveryZone(
  */
 export async function updateDeliveryZone(
   userId: string,
+  organizationId: string,
   zoneId: string,
   data: UpdateDeliveryZoneInput
 ) {
@@ -131,6 +146,7 @@ export async function updateDeliveryZone(
   if (!before) {
     throw new Error("ZONE_NOT_FOUND: Delivery zone not found");
   }
+  assertTenantScope(before.organizationId, organizationId);
 
   return prisma.$transaction(async (tx) => {
     const after = await tx.deliveryZone.update({
@@ -139,6 +155,7 @@ export async function updateDeliveryZone(
     });
 
     await audit(tx, {
+      organizationId,
       userId,
       action: "UPDATE",
       entityType: "DeliveryZone",
@@ -163,10 +180,11 @@ export async function updateDeliveryZone(
  * جلب قائمة مناديب التوصيل مرتبة أبجديًا مع إمكانية الفلترة حسب النوع أو التفعيل
  */
 export async function listDeliveryDrivers(
+  organizationId: string,
   includeInactive = false,
   type?: DriverType
 ) {
-  const where: Prisma.DeliveryDriverWhereInput = {};
+  const where: Prisma.DeliveryDriverWhereInput = { organizationId };
   if (!includeInactive) {
     where.isActive = true;
   }
@@ -185,6 +203,7 @@ export async function listDeliveryDrivers(
  */
 export async function createDeliveryDriver(
   userId: string,
+  organizationId: string,
   input: CreateDeliveryDriverInput
 ) {
   if (!input.type || !Object.values(DriverType).includes(input.type)) {
@@ -205,12 +224,14 @@ export async function createDeliveryDriver(
   return prisma.$transaction(async (tx) => {
     const created = await tx.deliveryDriver.create({
       data: {
+        organizationId,
         name: trimmedName,
         type: input.type,
       },
     });
 
     await audit(tx, {
+      organizationId,
       userId,
       action: "CREATE",
       entityType: "DeliveryDriver",
@@ -230,6 +251,7 @@ export async function createDeliveryDriver(
  */
 export async function updateDeliveryDriver(
   userId: string,
+  organizationId: string,
   driverId: string,
   data: UpdateDeliveryDriverInput
 ) {
@@ -261,6 +283,7 @@ export async function updateDeliveryDriver(
   if (!before) {
     throw new Error("DRIVER_NOT_FOUND: Delivery driver not found");
   }
+  assertTenantScope(before.organizationId, organizationId);
 
   return prisma.$transaction(async (tx) => {
     const after = await tx.deliveryDriver.update({
@@ -269,6 +292,7 @@ export async function updateDeliveryDriver(
     });
 
     await audit(tx, {
+      organizationId,
       userId,
       action: "UPDATE",
       entityType: "DeliveryDriver",
@@ -296,6 +320,7 @@ export async function updateDeliveryDriver(
  */
 export async function assignDriverToOrder(
   userId: string,
+  organizationId: string,
   orderId: string,
   driverId: string
 ) {
@@ -314,6 +339,7 @@ export async function assignDriverToOrder(
     if (!order) {
       throw new Error("ORDER_NOT_FOUND: Order not found");
     }
+    assertTenantScope(order.organizationId, organizationId);
 
     const driver = await tx.deliveryDriver.findUnique({
       where: { id: driverId },
@@ -321,6 +347,7 @@ export async function assignDriverToOrder(
     if (!driver) {
       throw new Error("DRIVER_NOT_FOUND: Driver not found");
     }
+    assertTenantScope(driver.organizationId, organizationId);
     if (!driver.isActive) {
       throw new Error("DRIVER_INACTIVE: Cannot assign inactive driver");
     }
@@ -353,6 +380,7 @@ export async function assignDriverToOrder(
     });
 
     await audit(tx, {
+      organizationId,
       userId,
       action: "UPDATE",
       entityType: "Order",

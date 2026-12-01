@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     if (isResponse(user)) return user;
 
     const body = reorderSchema.parse(await request.json());
-    await reorderCategories(user.id, body.brandId, body.orderedIds);
+    await reorderCategories(user.id, user.organizationId, body.brandId, body.orderedIds);
     return NextResponse.json({ ok: true });
   });
 }

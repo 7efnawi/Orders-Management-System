@@ -27,8 +27,8 @@ export default async function ExpensesPage({
   const endDate = formatDateToIso(now);
 
   const [rawTypes, rawExpensesResult] = await Promise.all([
-    listExpenseTypes(),
-    listExpenses({ startDate, endDate }),
+    listExpenseTypes(user.organizationId),
+    listExpenses(user.organizationId, { startDate, endDate }),
   ]);
 
   const initialTypes = rawTypes.map((t) => ({

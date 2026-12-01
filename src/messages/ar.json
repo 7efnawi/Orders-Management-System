@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "Sushi Flower",
+    "appName": "Order Control System",
     "loading": "جارٍ التحميل…",
     "save": "حفظ",
     "cancel": "إلغاء",
@@ -12,7 +12,7 @@
   },
   "auth": {
     "title": "تسجيل الدخول",
-    "subtitle": "نظام إدارة الطلبات — مطعم السوشي",
+    "subtitle": "نظام إدارة الطلبات والتشغيل الذكي للمطاعم والمطابخ السحابية",
     "email": "البريد الإلكتروني",
     "password": "كلمة المرور",
     "signIn": "دخول",
@@ -188,8 +188,8 @@
       "unitPrice": "سعر الوحدة",
       "amount": "المبلغ",
       "emptyReceiptNotice": "أضف أصنافًا للسلة لمعاينة الإيصال الحراري",
-      "thankYouAr": "شكراً لاختياركم سوشي دارك كيتشن 🍣",
-      "thankYouEn": "Thank you for dining with us! 🍣",
+      "thankYouAr": "شكراً لاختياركم لنا ✨",
+      "thankYouEn": "Thank you for your order! ✨",
       "togglePreview": "معاينة الإيصال",
       "backToCart": "الرجوع للسلة",
       "viewThermalReceipt": "عرض الإيصال الحراري",
@@ -664,7 +664,7 @@
   },
   "dashboard": {
     "title": "لوحة التحكم الرئيسية",
-    "subtitle": "مركز عمليات مطبخ السوشي — متابعة الطلبات، الإيرادات، والشيفت الحالي",
+    "subtitle": "مركز عمليات المطعم والمطبخ السحابي — متابعة الطلبات، الإيرادات، والشيفت الحالي",
     "greeting": "أهلًا بك، {name} 👋",
     "activeShift": "الشيفت مفتوح",
     "noActiveShift": "لا يوجد شيفت نشط حالياً",
@@ -703,7 +703,7 @@
       "newOrder": "تسجيل طلب جديد",
       "newOrderDesc": "شاشة الكاشير لإنشاء الطلبات بسرعة",
       "kitchenBoard": "لوحة المطبخ الحية",
-      "kitchenBoardDesc": "متابعة مراحل السوشي والكانبان",
+      "kitchenBoardDesc": "متابعة مراحل التحضير والكانبان",
       "shiftClosing": "إغلاق الشيفت والخزنة",
       "shiftClosingDesc": "مطابقة العجز وتسليم النقدية",
       "expenses": "إدارة المصروفات",
@@ -711,13 +711,13 @@
       "delivery": "المناديب ومناطق التوصيل",
       "deliveryDesc": "إدارة أسطول السائقين ورسوم المناطق",
       "menu": "قائمة المنيو والأسعار",
-      "menuDesc": "إدارة تصنيفات ووجبات السوشي"
+      "menuDesc": "إدارة تصنيفات وأصناف المنيو"
     },
-    "brandsTitle": "براندات السوشي التابعة",
-    "platformsTitle": "منصات الطلبات المعتمدة",
+    "brandsTitle": "البراندات النشطة",
+    "platformsTitle": "قنوات البيع المعتمدة",
     "cashier": {
       "title": "شاشة الكاشير السريعة",
-      "subtitle": "تسجيل ومتابعة طلبات الشيفت الحالي ومراحل تجهيز السوشي",
+      "subtitle": "تسجيل ومتابعة طلبات الشيفت الحالي ومراحل التحضير بالمطبخ",
       "myShift": "شيفتك الحالي",
       "kpi": {
         "shiftOrders": "طلبات الشيفت",
@@ -729,7 +729,7 @@
         "expenses": "مصروفات الشيفت",
         "expensesDesc": "بنود الصرف بالشيفت"
       },
-      "pipeline": "مراحل تحضير وتوصيل السوشي",
+      "pipeline": "مراحل تحضير وتوصيل الطلبات",
       "recentOrders": "أحدث طلبات الشيفت الجاري"
     },
     "manager": {
@@ -752,7 +752,7 @@
     },
     "owner": {
       "title": "لوحة المالك والقيادة",
-      "subtitle": "نظرة شاملة ومؤشرات أداء Sushi Flower وقرارات تشغيلية واستراتيجية",
+      "subtitle": "نظرة شاملة ومؤشرات أداء المنشأة وقرارات تشغيلية واستراتيجية",
       "vsYesterday": "مقارنة بالأمس",
       "noYesterdayData": "لا توجد بيانات للأمس",
       "kpi": {
@@ -810,7 +810,7 @@
       "revenueTrendSubtitle": "تطور صافي الإيرادات اليومية وعدد الطلبات عبر النطاق الزمني",
       "platformShare": "الحصة السوقية للمنصات",
       "platformShareSubtitle": "توزيع الإيرادات وحجم الطلبات بين تطبيقات التوصيل والطلب المباشر",
-      "brandPerformance": "أداء ومبيعات براندات السوشي",
+      "brandPerformance": "أداء ومبيعات البراندات",
       "brandPerformanceSubtitle": "مقارنة المبيعات وحجم الطلبات لكل براند",
       "topProducts": "ترتيب أعلى 10 أصناف مبيعاً",
       "topProductsSubtitle": "الأصناف الأكثر طلباً مع الكميات المباعة والعائد المالي",
@@ -866,7 +866,7 @@
     "printModal": {
       "title": "معاينة المستند الرسمي والطباعة",
       "subtitle": "مستند تنفيذي منسق للطباعة على ورق A4 أو الحفظ كملف PDF عالي الدقة",
-      "systemLetterhead": "سوشي فلاور — Sushi Flower Dark Kitchen",
+      "systemLetterhead": "نظام إدارة الطلبات — Order Control System",
       "officialReport": "تقرير إداري رسمي معتمد",
       "reportType": "نوع التقرير",
       "generatedBy": "المستخرج بواسطة",
@@ -885,7 +885,7 @@
       "kpiAov": "متوسط الطلب",
       "kpiMargin": "هامش الربح",
       "tableTitle": "البيانات التفصيلية",
-      "systemNotice": "تم استخراج هذا المستند إلكترونياً عبر نظام تشغيل المطبخ السحابي Sushi Flower ولا يحتاج إلى كشط يدوي.",
+      "systemNotice": "تم استخراج هذا المستند إلكترونياً عبر نظام تشغيل المطاعم والمطابخ السحابية ولا يحتاج إلى توقيع يدوي.",
       "operationsSignature": "اعتماد إدارة التشغيل",
       "financeSignature": "اعتماد الإدارة المالية",
       "printAction": "طباعة المستند / حفظ PDF",
@@ -1031,7 +1031,7 @@
       "name": "الاسم الكامل",
       "namePlaceholder": "مثال: أحمد محمود",
       "email": "البريد الإلكتروني",
-      "emailPlaceholder": "example@sushikitchen.com",
+      "emailPlaceholder": "name@yourrestaurant.com",
       "role": "الدور الوظيفي والصلاحيات",
       "roleDescriptions": {
         "OWNER": "تحكم كامل في النظام والتقارير وإدارة الحسابات والمستخدمين",
@@ -1279,7 +1279,7 @@
       "title": "البيانات الأساسية للمتجر",
       "desc": "تظهر هذه البيانات في ترويسة الفواتير الحرارية وتقارير النظام",
       "storeName": "اسم المطعم / المنشأة",
-      "storeNamePlaceholder": "مثال: Sushi Flower",
+      "storeNamePlaceholder": "مثال: مطعم سماش برجر أو كافيه",
       "logoUrl": "رابط شعار المطعم (Logo URL)",
       "logoUrlPlaceholder": "https://... أو /logo.png",
       "phone": "رقم الهاتف / الخط الساخن",
@@ -1288,8 +1288,38 @@
       "addressPlaceholder": "العنوان بالتفصيل",
       "taxNumber": "الرقم الضريبي / السجل التجاري",
       "taxNumberPlaceholder": "مثال: 123-456-789",
+      "taxRate": "نسبة الضريبة المضافة (%)",
+      "taxRatePlaceholder": "مثال: 14 أو 15",
       "currency": "رمز العملة",
-      "currencyPlaceholder": "ج.م"
+      "currencyPlaceholder": "ج.م",
+      "currencyCode": "كود العملة الدولي",
+      "currencyCodePlaceholder": "EGP / SAR / AED",
+      "industryPreset": "نوع النشاط",
+      "industryPresets": {
+        "general": "مطعم عام",
+        "cloud_kitchen": "مطبخ سحابي (Multi-Brand)",
+        "burger_grill": "برجر ومشويات",
+        "cafe_bakery": "كافيه ومخبوزات"
+      }
+    },
+    "brandsChannels": {
+      "title": "البراندات وقنوات البيع والعمولات",
+      "desc": "أضف برانداتك وقنوات التوصيل مع نسبة العمولة لكل منصة لحساب صافي الربح بدقة",
+      "brandsTitle": "البراندات (Brands)",
+      "brandNamePlaceholder": "اسم البراند (مثال: Smash Burger)",
+      "badgeLabelPlaceholder": "الرمز (مثال: SB)",
+      "addBrand": "إضافة براند",
+      "brandAdded": "تمت إضافة البراند بنجاح",
+      "brandUpdated": "تم تحديث البراند بنجاح",
+      "channelsTitle": "قنوات البيع والمنصات (Channels)",
+      "channelNamePlaceholder": "اسم القناة (مثال: HungerStation)",
+      "commissionLabel": "العمولة %",
+      "directChannel": "قناة مباشرة (بدون عمولة)",
+      "addChannel": "إضافة قناة",
+      "channelAdded": "تمت إضافة القناة بنجاح",
+      "channelUpdated": "تم تحديث القناة بنجاح",
+      "active": "نشط",
+      "inactive": "معطل"
     },
     "receipt": {
       "title": "تخصيص الفاتورة الحرارية",

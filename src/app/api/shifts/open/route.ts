@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const shift = await openShift(targetCashierId);
+    const shift = await openShift(user.organizationId, targetCashierId);
     return NextResponse.json({ shift }, { status: 201 });
   });
 }

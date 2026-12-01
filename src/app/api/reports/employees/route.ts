@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
     const brandId = searchParams.get("brandId") || undefined;
     const platformId = searchParams.get("platformId") || undefined;
 
-    const report = await getEmployeesData({
+    const report = await getEmployeesData(user.organizationId, {
       startDate,
       endDate,
       brandId,

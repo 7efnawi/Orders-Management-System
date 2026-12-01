@@ -3,18 +3,24 @@
 
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { DEFAULT_ORGANIZATION_ID } from "./organization";
 
 export interface StoreSettingsData {
   id: string;
+  organizationId: string;
   storeName: string;
   logoUrl: string | null;
   phone: string | null;
   address: string | null;
   taxNumber: string | null;
+  taxRate: number;
   receiptHeader: string | null;
   receiptFooter: string | null;
   currency: string;
+  currencyCode: string;
+  defaultLocale: string;
+  industryPreset: string;
   allowTakeaway: boolean;
   soundAlerts: boolean;
   updatedAt: Date;
@@ -26,44 +32,79 @@ export interface UpdateStoreSettingsInput {
   phone?: string | null;
   address?: string | null;
   taxNumber?: string | null;
+  taxRate?: number;
   receiptHeader?: string | null;
   receiptFooter?: string | null;
   currency?: string;
+  currencyCode?: string;
+  defaultLocale?: string;
+  industryPreset?: string;
   allowTakeaway?: boolean;
   soundAlerts?: boolean;
 }
 
-const DEFAULT_SETTINGS_ID = "default";
+function buildDefaultSettingsValues(organizationId: string) {
+  return {
+    organizationId,
+    storeName: "Order Control System",
+    logoUrl: null,
+    phone: null,
+    address: null,
+    taxNumber: null,
+    taxRate: new Prisma.Decimal(0),
+    receiptHeader: null,
+    receiptFooter: "شكراً لتعاملكم معنا",
+    currency: "ج.م",
+    currencyCode: "EGP",
+    defaultLocale: "ar",
+    industryPreset: "general",
+    allowTakeaway: true,
+    soundAlerts: true,
+  };
+}
 
-const DEFAULT_INITIAL_VALUES = {
-  id: DEFAULT_SETTINGS_ID,
-  storeName: "Order Control System",
-  logoUrl: null,
-  phone: null,
-  address: null,
-  taxNumber: null,
-  receiptHeader: null,
-  receiptFooter: "شكراً لتعاملكم معنا",
-  currency: "ج.م",
-  allowTakeaway: true,
-  soundAlerts: true,
-};
+function serializeStoreSettings(raw: {
+  id: string;
+  organizationId: string;
+  storeName: string;
+  logoUrl: string | null;
+  phone: string | null;
+  address: string | null;
+  taxNumber: string | null;
+  taxRate: Prisma.Decimal | number;
+  receiptHeader: string | null;
+  receiptFooter: string | null;
+  currency: string;
+  currencyCode: string;
+  defaultLocale: string;
+  industryPreset: string;
+  allowTakeaway: boolean;
+  soundAlerts: boolean;
+  updatedAt: Date;
+}): StoreSettingsData {
+  return {
+    ...raw,
+    taxRate: Number(raw.taxRate ?? 0),
+  };
+}
 
 /**
- * جلب إعدادات المتجر الحالية مع إنشاء السجل الافتراضي تلقائيًا في حال عدم وجوده مسبقًا
+ * جلب إعدادات المتجر الحالية لمساحة عمل محددة مع إنشائها تلقائياً إن لم توجد
  */
-export async function getStoreSettings(): Promise<StoreSettingsData> {
+export async function getStoreSettings(
+  organizationId: string = DEFAULT_ORGANIZATION_ID
+): Promise<StoreSettingsData> {
   let settings = await prisma.storeSettings.findUnique({
-    where: { id: DEFAULT_SETTINGS_ID },
+    where: { organizationId },
   });
 
   if (!settings) {
     settings = await prisma.storeSettings.create({
-      data: DEFAULT_INITIAL_VALUES,
+      data: buildDefaultSettingsValues(organizationId),
     });
   }
 
-  return settings;
+  return serializeStoreSettings(settings);
 }
 
 /**
@@ -71,23 +112,39 @@ export async function getStoreSettings(): Promise<StoreSettingsData> {
  */
 export async function updateStoreSettings(
   userId: string,
+  organizationId: string,
   input: UpdateStoreSettingsInput
 ): Promise<StoreSettingsData> {
+  if (input.taxRate !== undefined && (isNaN(input.taxRate) || input.taxRate < 0 || input.taxRate > 100)) {
+    throw new Error("INVALID_TAX_RATE: Tax rate must be between 0 and 100");
+  }
+
   return prisma.$transaction(async (tx) => {
-    // 1. قراءة الحالة السابقة للمقارنة
     const oldSettings = await tx.storeSettings.findUnique({
-      where: { id: DEFAULT_SETTINGS_ID },
+      where: { organizationId },
     });
 
-    const previousValue = oldSettings ?? DEFAULT_INITIAL_VALUES;
+    const defaults = buildDefaultSettingsValues(organizationId);
+    const previousValue = oldSettings ?? defaults;
 
-    // 2. تحديث السجل أو إنشاؤه في حال لم يكن موجوداً
     const updated = await tx.storeSettings.upsert({
-      where: { id: DEFAULT_SETTINGS_ID },
+      where: { organizationId },
       create: {
-        ...DEFAULT_INITIAL_VALUES,
-        ...input,
-        id: DEFAULT_SETTINGS_ID,
+        ...defaults,
+        ...(input.storeName !== undefined && { storeName: input.storeName.trim() }),
+        ...(input.logoUrl !== undefined && { logoUrl: input.logoUrl?.trim() || null }),
+        ...(input.phone !== undefined && { phone: input.phone?.trim() || null }),
+        ...(input.address !== undefined && { address: input.address?.trim() || null }),
+        ...(input.taxNumber !== undefined && { taxNumber: input.taxNumber?.trim() || null }),
+        ...(input.taxRate !== undefined && { taxRate: new Prisma.Decimal(input.taxRate) }),
+        ...(input.receiptHeader !== undefined && { receiptHeader: input.receiptHeader?.trim() || null }),
+        ...(input.receiptFooter !== undefined && { receiptFooter: input.receiptFooter?.trim() || null }),
+        ...(input.currency !== undefined && { currency: input.currency.trim() }),
+        ...(input.currencyCode !== undefined && { currencyCode: input.currencyCode.trim().toUpperCase() }),
+        ...(input.defaultLocale !== undefined && { defaultLocale: input.defaultLocale.trim() }),
+        ...(input.industryPreset !== undefined && { industryPreset: input.industryPreset.trim() }),
+        ...(input.allowTakeaway !== undefined && { allowTakeaway: input.allowTakeaway }),
+        ...(input.soundAlerts !== undefined && { soundAlerts: input.soundAlerts }),
       },
       update: {
         ...(input.storeName !== undefined && { storeName: input.storeName.trim() }),
@@ -95,16 +152,20 @@ export async function updateStoreSettings(
         ...(input.phone !== undefined && { phone: input.phone?.trim() || null }),
         ...(input.address !== undefined && { address: input.address?.trim() || null }),
         ...(input.taxNumber !== undefined && { taxNumber: input.taxNumber?.trim() || null }),
+        ...(input.taxRate !== undefined && { taxRate: new Prisma.Decimal(input.taxRate) }),
         ...(input.receiptHeader !== undefined && { receiptHeader: input.receiptHeader?.trim() || null }),
         ...(input.receiptFooter !== undefined && { receiptFooter: input.receiptFooter?.trim() || null }),
         ...(input.currency !== undefined && { currency: input.currency.trim() }),
+        ...(input.currencyCode !== undefined && { currencyCode: input.currencyCode.trim().toUpperCase() }),
+        ...(input.defaultLocale !== undefined && { defaultLocale: input.defaultLocale.trim() }),
+        ...(input.industryPreset !== undefined && { industryPreset: input.industryPreset.trim() }),
         ...(input.allowTakeaway !== undefined && { allowTakeaway: input.allowTakeaway }),
         ...(input.soundAlerts !== undefined && { soundAlerts: input.soundAlerts }),
       },
     });
 
-    // 3. توثيق التغيير في سجل التدقيق
     await audit(tx, {
+      organizationId,
       userId,
       action: "UPDATE",
       entityType: "StoreSettings",
@@ -113,6 +174,6 @@ export async function updateStoreSettings(
       newValue: updated as unknown as Prisma.InputJsonValue,
     });
 
-    return updated;
+    return serializeStoreSettings(updated);
   });
 }

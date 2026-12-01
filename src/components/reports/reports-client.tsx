@@ -249,7 +249,7 @@ export function ReportsClient({
         const totalRevenue = mainData.topProducts.reduce((s, p) => s + p.revenue, 0);
 
         options = {
-          title: "تقرير أداء ومبيعات أصناف السوشي",
+          title: "تقرير أداء ومبيعات الأصناف",
           sheetName: "المنتجات",
           dateRange,
           brandName: selectedBrand,
@@ -581,8 +581,8 @@ export function ReportsClient({
       const totalProductRevenue = mainData.topProducts.reduce((s, p) => s + p.revenue, 0);
 
       const sheetProducts: ExcelReportSheetData = {
-        sheetName: "أصناف السوشي",
-        title: "أداء ومبيعات أصناف السوشي الأكثر طلباً",
+        sheetName: "أصناف المنيو",
+        title: "أداء ومبيعات الأصناف الأكثر طلباً",
         brandName: selectedBrand,
         platformName: selectedPlatform,
         columns: [
@@ -732,7 +732,7 @@ export function ReportsClient({
       await exportReportsToExcelBlob(
         {
           isMultiSheet: true,
-          title: "شيت العمليات الشامل — دارك كيتشن سوشي",
+          title: "شيت العمليات الشامل — إدارة التشغيل",
           dateRange,
           brandName: selectedBrand,
           platformName: selectedPlatform,

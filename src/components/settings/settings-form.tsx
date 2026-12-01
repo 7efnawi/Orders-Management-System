@@ -13,6 +13,7 @@ import {
   MapPin,
   FileText,
   DollarSign,
+  Percent,
   Image as ImageIcon,
   Volume2,
   ShoppingBag,
@@ -31,12 +32,23 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { StoreSettingsData } from "@/services/storeSettings";
+import {
+  BrandsChannelsCard,
+  type ManagedBrandItem,
+  type ManagedPlatformItem,
+} from "./brands-channels-card";
 
 interface SettingsFormProps {
   initialSettings: StoreSettingsData;
+  initialBrands?: ManagedBrandItem[];
+  initialPlatforms?: ManagedPlatformItem[];
 }
 
-export function SettingsForm({ initialSettings }: SettingsFormProps) {
+export function SettingsForm({
+  initialSettings,
+  initialBrands = [],
+  initialPlatforms = [],
+}: SettingsFormProps) {
   const t = useTranslations("settings");
   const [loading, setLoading] = React.useState(false);
 
@@ -46,7 +58,14 @@ export function SettingsForm({ initialSettings }: SettingsFormProps) {
   const [phone, setPhone] = React.useState(initialSettings.phone || "");
   const [address, setAddress] = React.useState(initialSettings.address || "");
   const [taxNumber, setTaxNumber] = React.useState(initialSettings.taxNumber || "");
+  const [taxRate, setTaxRate] = React.useState(String(initialSettings.taxRate ?? 0));
   const [currency, setCurrency] = React.useState(initialSettings.currency || "ج.م");
+  const [currencyCode, setCurrencyCode] = React.useState(
+    initialSettings.currencyCode || "EGP"
+  );
+  const [industryPreset, setIndustryPreset] = React.useState(
+    initialSettings.industryPreset || "general"
+  );
   const [receiptHeader, setReceiptHeader] = React.useState(
     initialSettings.receiptHeader || ""
   );
@@ -67,6 +86,8 @@ export function SettingsForm({ initialSettings }: SettingsFormProps) {
       return;
     }
 
+    const parsedTaxRate = Math.max(0, Math.min(100, Number(taxRate) || 0));
+
     setLoading(true);
     try {
       const res = await fetch("/api/settings", {
@@ -78,7 +99,10 @@ export function SettingsForm({ initialSettings }: SettingsFormProps) {
           phone: phone.trim() || null,
           address: address.trim() || null,
           taxNumber: taxNumber.trim() || null,
+          taxRate: parsedTaxRate,
           currency: currency.trim() || "ج.م",
+          currencyCode: currencyCode.trim().toUpperCase() || "EGP",
+          industryPreset,
           receiptHeader: receiptHeader.trim() || null,
           receiptFooter: receiptFooter.trim() || null,
           allowTakeaway,
@@ -204,6 +228,58 @@ export function SettingsForm({ initialSettings }: SettingsFormProps) {
                 />
               </div>
 
+              <div className="space-y-1.5">
+                <Label htmlFor="currencyCode" className="text-xs font-medium flex items-center gap-1.5">
+                  <DollarSign className="size-3.5 text-muted-foreground" />
+                  {t("profile.currencyCode")}
+                </Label>
+                <Input
+                  id="currencyCode"
+                  value={currencyCode}
+                  onChange={(e) => setCurrencyCode(e.target.value.toUpperCase())}
+                  placeholder={t("profile.currencyCodePlaceholder")}
+                  maxLength={6}
+                  className="h-10 text-sm font-mono uppercase"
+                  dir="ltr"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="taxRate" className="text-xs font-medium flex items-center gap-1.5">
+                  <Percent className="size-3.5 text-muted-foreground" />
+                  {t("profile.taxRate")}
+                </Label>
+                <Input
+                  id="taxRate"
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={0.5}
+                  value={taxRate}
+                  onChange={(e) => setTaxRate(e.target.value)}
+                  placeholder={t("profile.taxRatePlaceholder")}
+                  className="h-10 text-sm font-mono tabular-nums"
+                  dir="ltr"
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="industryPreset" className="text-xs font-medium">
+                  {t("profile.industryPreset")}
+                </Label>
+                <select
+                  id="industryPreset"
+                  value={industryPreset}
+                  onChange={(e) => setIndustryPreset(e.target.value)}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                >
+                  <option value="general">{t("profile.industryPresets.general")}</option>
+                  <option value="cloud_kitchen">{t("profile.industryPresets.cloud_kitchen")}</option>
+                  <option value="burger_grill">{t("profile.industryPresets.burger_grill")}</option>
+                  <option value="cafe_bakery">{t("profile.industryPresets.cafe_bakery")}</option>
+                </select>
+              </div>
+
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="address" className="text-xs font-medium flex items-center gap-1.5">
                   <MapPin className="size-3.5 text-muted-foreground" />
@@ -234,6 +310,11 @@ export function SettingsForm({ initialSettings }: SettingsFormProps) {
               </div>
             </CardContent>
           </Card>
+
+          <BrandsChannelsCard
+            initialBrands={initialBrands}
+            initialPlatforms={initialPlatforms}
+          />
 
           {/* Card 2: Receipt Customization */}
           <Card className="shadow-2xs">
@@ -389,29 +470,46 @@ export function SettingsForm({ initialSettings }: SettingsFormProps) {
               {/* Items Sample */}
               <div className="py-2 border-y border-dashed border-border/80 space-y-1.5">
                 <div className="flex justify-between font-semibold text-foreground">
-                  <span>2x Philadelphia Roll (8 pcs)</span>
+                  <span>2x Classic Signature Meal</span>
                   <span>260.00 {currency}</span>
                 </div>
                 <div className="flex justify-between font-semibold text-foreground">
-                  <span>1x Salmon Nigiri (4 pcs)</span>
+                  <span>1x Fresh Craft Beverage</span>
                   <span>140.00 {currency}</span>
                 </div>
               </div>
 
               {/* Financials Sample */}
-              <div className="space-y-1 text-[11px] pt-1">
-                <div className="flex justify-between text-muted-foreground">
-                  <span>Subtotal:</span>
-                  <span>400.00 {currency}</span>
-                </div>
-                <div className="flex justify-between text-muted-foreground">
-                  <span>Delivery Fee:</span>
-                  <span>35.00 {currency}</span>
-                </div>
-                <div className="flex justify-between font-bold text-sm text-foreground pt-1.5 border-t border-dashed border-border/80">
-                  <span>TOTAL:</span>
-                  <span>435.00 {currency}</span>
-                </div>
+              {(() => {
+                const parsedTax = Math.max(0, Math.min(100, Number(taxRate) || 0));
+                const sampleSubtotal = 400;
+                const sampleDelivery = 35;
+                const sampleTax = Math.round((sampleSubtotal * parsedTax) / 100 * 100) / 100;
+                const sampleTotal = sampleSubtotal + sampleDelivery + sampleTax;
+                return (
+                  <div className="space-y-1 text-[11px] pt-1">
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Subtotal:</span>
+                      <span>400.00 {currency}</span>
+                    </div>
+                    {parsedTax > 0 && (
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Tax ({parsedTax}%):</span>
+                        <span>{sampleTax.toFixed(2)} {currency}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Delivery Fee:</span>
+                      <span>35.00 {currency}</span>
+                    </div>
+                    <div className="flex justify-between font-bold text-sm text-foreground pt-1.5 border-t border-dashed border-border/80">
+                      <span>TOTAL:</span>
+                      <span>{sampleTotal.toFixed(2)} {currency}</span>
+                    </div>
+                  </div>
+                );
+              })()}
+              <div className="space-y-1 text-[11px]">
                 <div className="flex justify-between text-[10px] text-muted-foreground">
                   <span>Payment:</span>
                   <span>CASH</span>

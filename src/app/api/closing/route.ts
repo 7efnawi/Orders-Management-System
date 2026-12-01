@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     const limit = limitStr ? parseInt(limitStr, 10) : undefined;
     const offset = offsetStr ? parseInt(offsetStr, 10) : undefined;
 
-    const result = await listDailyClosings({
+    const result = await listDailyClosings(user.organizationId, {
       startDate,
       endDate,
       date,

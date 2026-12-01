@@ -18,7 +18,7 @@ export default async function KitchenPage({
   // حماية الصفحة: مسموح فقط للمطبخ، والمالك، والمدير
   const user = await requirePageUser(["KITCHEN", "OWNER", "MANAGER"]);
 
-  const brands = await listBrands();
+  const brands = await listBrands(user.organizationId);
 
   return <KitchenScreen initialBrands={brands} user={user} />;
 }

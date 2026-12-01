@@ -27,6 +27,7 @@ async function runPerformanceSuite() {
 
   assert.ok(cashier, "Active cashier required for benchmarks");
   assert.ok(owner, "Active owner required for benchmarks");
+  const orgId = owner.organizationId;
 
   // Track created order for cleanup
   let createdOrderId: string | null = null;
@@ -37,7 +38,7 @@ async function runPerformanceSuite() {
     // -------------------------------------------------------------------------
     await runner.test("PERF-01: Dashboard Overview query completes within NFR 2000ms threshold", async () => {
       const start = performance.now();
-      const overview = await getDashboardOverview(owner.id, Role.OWNER);
+      const overview = await getDashboardOverview(orgId, owner.id, Role.OWNER);
       const latencyMs = performance.now() - start;
 
       assert.ok(overview, "Overview data must be returned");
@@ -58,7 +59,7 @@ async function runPerformanceSuite() {
       const startDate = thirtyDaysAgo.toISOString().split("T")[0];
 
       const start = performance.now();
-      const reports = await getReportsData({ startDate, endDate });
+      const reports = await getReportsData(orgId, { startDate, endDate });
       const latencyMs = performance.now() - start;
 
       assert.ok(reports.summary, "Reports summary must be populated");
@@ -74,7 +75,7 @@ async function runPerformanceSuite() {
     // -------------------------------------------------------------------------
     await runner.test("PERF-03: Daily Closings list query completes within NFR 3000ms threshold", async () => {
       const start = performance.now();
-      const closings = await listDailyClosings({ limit: 50 });
+      const closings = await listDailyClosings(orgId, { limit: 50 });
       const latencyMs = performance.now() - start;
 
       assert.ok(Array.isArray(closings.closings), "Closings must be returned as array");
@@ -92,7 +93,7 @@ async function runPerformanceSuite() {
       assert.ok(platform, "Active platform required");
       assert.ok(product, "Active product required");
 
-      const actor = { id: cashier.id, role: Role.CASHIER };
+      const actor = { id: cashier.id, role: Role.CASHIER, organizationId: cashier.organizationId };
       const start = performance.now();
 
       const order = await createOrder(actor, {
@@ -120,7 +121,7 @@ async function runPerformanceSuite() {
 
       // Single order retrieval latency (< 1000ms for cloud roundtrip)
       const fetchStart = performance.now();
-      const fetched = await getOrderById(order.id);
+      const fetched = await getOrderById(orgId, order.id);
       const fetchLatencyMs = performance.now() - fetchStart;
 
       assert.ok(fetched, "Order must be retrievable");
@@ -135,7 +136,7 @@ async function runPerformanceSuite() {
     // -------------------------------------------------------------------------
     await runner.test("PERF-05: Customer CRM Listing and RFM calculation completes within 1500ms", async () => {
       const start = performance.now();
-      const customerData = await listCustomers({ page: 1, limit: 25, search: "010" });
+      const customerData = await listCustomers(orgId, { page: 1, limit: 25, search: "010" });
       const latencyMs = performance.now() - start;
 
       assert.ok(Array.isArray(customerData.customers), "Customer list must be returned");

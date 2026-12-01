@@ -20,6 +20,8 @@ export interface ReportOrderInput {
   subtotal: DecimalLike;
   discount?: DecimalLike | null;
   discountStatus?: string | null;
+  taxAmount?: DecimalLike | null;
+  platformCommission?: DecimalLike | null;
   deliveryFee?: DecimalLike | null;
   createdAt: Date | string;
   brandName?: string | null;
@@ -43,6 +45,8 @@ export interface SalesSummary {
   activeOrders: number;
   grossSales: number;
   totalDiscounts: number;
+  totalTax: number;
+  totalCommissions: number;
   totalDeliveryFees: number;
   netRevenue: number;
   totalExpenses: number;
@@ -186,12 +190,13 @@ function effectiveDiscount(order: ReportOrderInput): number {
   return Math.max(0, toNumber(order.discount));
 }
 
-/** صافي إجمالي الأوردر (subtotal − discount + deliveryFee) — غير سالب أبدًا */
+/** صافي إجمالي الأوردر (subtotal − discount + taxAmount + deliveryFee) — غير سالب أبدًا */
 export function orderNetTotal(order: ReportOrderInput): number {
   const subtotal = toNumber(order.subtotal);
   const discount = effectiveDiscount(order);
+  const taxAmount = Math.max(0, toNumber(order.taxAmount));
   const deliveryFee = Math.max(0, toNumber(order.deliveryFee));
-  return Math.max(0, subtotal - discount + deliveryFee);
+  return Math.max(0, subtotal - discount + taxAmount + deliveryFee);
 }
 
 function isCancelled(order: ReportOrderInput): boolean {
@@ -219,6 +224,7 @@ function expenseDateKey(value: Date | string): string {
 /**
  * ملخص المبيعات الكامل لنطاق زمني:
  * الأوردرات الملغاة لا تدخل في أي رقم مالي، والمصروفات = مجموع (الكمية × القيمة)
+ * وصافي الربح = صافي الإيراد - عمولات المنصات - المصروفات
  */
 export function calculateSalesSummary(
   orders: ReportOrderInput[] = [],
@@ -228,6 +234,8 @@ export function calculateSalesSummary(
   let cancelledOrders = 0;
   let grossSales = 0;
   let totalDiscounts = 0;
+  let totalTax = 0;
+  let totalCommissions = 0;
   let totalDeliveryFees = 0;
   let netRevenue = 0;
   let cashTotal = 0;
@@ -248,6 +256,8 @@ export function calculateSalesSummary(
 
     grossSales += toNumber(order.subtotal);
     totalDiscounts += effectiveDiscount(order);
+    totalTax += Math.max(0, toNumber(order.taxAmount));
+    totalCommissions += Math.max(0, toNumber(order.platformCommission));
     totalDeliveryFees += Math.max(0, toNumber(order.deliveryFee));
     netRevenue += orderNetTotal(order);
 
@@ -271,6 +281,7 @@ export function calculateSalesSummary(
   const totalOrders = orders.length;
   const activeOrders = totalOrders - cancelledOrders;
   const roundedNetRevenue = roundCurrency(netRevenue);
+  const roundedCommissions = roundCurrency(totalCommissions);
   const roundedExpenses = roundCurrency(totalExpenses);
 
   return {
@@ -280,10 +291,12 @@ export function calculateSalesSummary(
     activeOrders,
     grossSales: roundCurrency(grossSales),
     totalDiscounts: roundCurrency(totalDiscounts),
+    totalTax: roundCurrency(totalTax),
+    totalCommissions: roundedCommissions,
     totalDeliveryFees: roundCurrency(totalDeliveryFees),
     netRevenue: roundedNetRevenue,
     totalExpenses: roundedExpenses,
-    netProfit: roundCurrency(roundedNetRevenue - roundedExpenses),
+    netProfit: roundCurrency(roundedNetRevenue - roundedCommissions - roundedExpenses),
     aov: activeOrders > 0 ? roundCurrency(roundedNetRevenue / activeOrders) : 0,
     cashTotal: roundCurrency(cashTotal),
     visaTotal: roundCurrency(visaTotal),
@@ -293,11 +306,10 @@ export function calculateSalesSummary(
 
 /**
  * المبيعات مجمعة حسب منصة × براند (بدون الملغي) — مرتبة تنازليًا بالمبيعات
- * عند تفعيل standardOnly (الافتراضي true) يتم استبعاد منصات وبراندات التيست
  */
 export function groupSalesByPlatformBrand(
   orders: ReportOrderInput[] = [],
-  standardOnly = true
+  standardOnly = false
 ): PlatformBrandRow[] {
   const map = new Map<string, PlatformBrandRow>();
 

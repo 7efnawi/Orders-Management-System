@@ -12,7 +12,7 @@ export default async function MenuPage({ params }: { params: Promise<{ locale: s
   // المنيو Owner/Manager فقط — الكاشير يرجع للداشبورد (FR-MENU-05)
   if (user.role === "CASHIER") redirect("/");
 
-  const brands = await listBrands();
+  const brands = await listBrands(user.organizationId);
 
   return <MenuClient brands={brands} canEdit />;
 }

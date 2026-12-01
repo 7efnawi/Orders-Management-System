@@ -21,9 +21,9 @@ export default async function ReportsPage({
   }
 
   const [initialData, brands, platforms] = await Promise.all([
-    getReportsData(),
-    listBrands(),
-    listPlatforms(),
+    getReportsData(user.organizationId),
+    listBrands(user.organizationId),
+    listPlatforms(user.organizationId),
   ]);
 
   return (

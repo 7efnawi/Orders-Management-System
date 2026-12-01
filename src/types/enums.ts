@@ -9,6 +9,13 @@
  * providing identical runtime values, full type compatibility, and 100% browser-safety.
  */
 
+export const OrganizationPlan = {
+  FREE: "FREE",
+  PRO: "PRO",
+  ENTERPRISE: "ENTERPRISE",
+} as const;
+export type OrganizationPlan = (typeof OrganizationPlan)[keyof typeof OrganizationPlan];
+
 export const Role = {
   OWNER: "OWNER",
   MANAGER: "MANAGER",

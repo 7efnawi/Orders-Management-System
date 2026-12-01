@@ -2,6 +2,7 @@ import { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { ensureDefaultOrganization } from "./organization";
 
 // طبقة الخدمات للمستخدمين — أي كتابة على User تمر من هنا (Directives §2)
 
@@ -10,10 +11,12 @@ export interface SessionUser {
   email: string;
   name: string;
   role: Role;
+  organizationId: string;
 }
 
 export interface ManagedUser {
   id: string;
+  organizationId: string;
   email: string;
   name: string;
   role: Role;
@@ -22,12 +25,14 @@ export interface ManagedUser {
 }
 
 export interface UserFilter {
+  organizationId?: string;
   role?: Role;
   isActive?: boolean;
   search?: string;
 }
 
 export interface CreateUserInput {
+  organizationId?: string;
   name: string;
   email: string;
   role: Role;
@@ -63,6 +68,7 @@ export class UserError extends Error {
  */
 export async function listUsers(filters?: UserFilter): Promise<ManagedUser[]> {
   const where: {
+    organizationId?: string;
     role?: Role;
     isActive?: boolean;
     OR?: Array<{
@@ -70,6 +76,10 @@ export async function listUsers(filters?: UserFilter): Promise<ManagedUser[]> {
       email?: { contains: string; mode: "insensitive" };
     }>;
   } = {};
+
+  if (filters?.organizationId) {
+    where.organizationId = filters.organizationId;
+  }
 
   if (filters?.role) {
     where.role = filters.role;
@@ -91,6 +101,7 @@ export async function listUsers(filters?: UserFilter): Promise<ManagedUser[]> {
     where,
     select: {
       id: true,
+      organizationId: true,
       email: true,
       name: true,
       role: true,
@@ -129,9 +140,23 @@ export async function createUser(
     throw new UserError("INVALID_INPUT");
   }
 
+  // Resolve organizationId from input or actor user
+  let organizationId = input.organizationId;
+  if (!organizationId) {
+    const actor = await prisma.user.findUnique({
+      where: { id: actorUserId },
+      select: { organizationId: true },
+    });
+    if (!actor) throw new UserError("USER_NOT_FOUND");
+    organizationId = actor.organizationId;
+  }
+
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing && existing.isActive) {
     throw new UserError("EMAIL_EXISTS");
+  }
+  if (existing && existing.organizationId !== organizationId) {
+    throw new UserError("FORBIDDEN");
   }
 
   // إنشاء حساب Supabase Auth إن وُجد Admin Client وكلمة المرور المؤقتة
@@ -187,6 +212,7 @@ export async function createUser(
         },
         select: {
           id: true,
+          organizationId: true,
           email: true,
           name: true,
           role: true,
@@ -196,6 +222,7 @@ export async function createUser(
       });
 
       await audit(tx, {
+        organizationId: user.organizationId,
         userId: actorUserId,
         action: "UPDATE",
         entityType: "User",
@@ -219,6 +246,7 @@ export async function createUser(
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.create({
       data: {
+        organizationId,
         name,
         email,
         role,
@@ -226,6 +254,7 @@ export async function createUser(
       },
       select: {
         id: true,
+        organizationId: true,
         email: true,
         name: true,
         role: true,
@@ -235,6 +264,7 @@ export async function createUser(
     });
 
     await audit(tx, {
+      organizationId: user.organizationId,
       userId: actorUserId,
       action: "CREATE",
       entityType: "User",
@@ -258,7 +288,8 @@ export async function updateUser(
   actorUserId: string,
   targetUserId: string,
   data: UpdateUserInput,
-  actorRole?: Role
+  actorRole?: Role,
+  actorOrganizationId?: string
 ): Promise<ManagedUser> {
   const existing = await prisma.user.findUnique({
     where: { id: targetUserId },
@@ -266,6 +297,10 @@ export async function updateUser(
 
   if (!existing) {
     throw new UserError("USER_NOT_FOUND");
+  }
+
+  if (actorOrganizationId && existing.organizationId !== actorOrganizationId) {
+    throw new UserError("FORBIDDEN");
   }
 
   // المدير لا يمكنه تعديل سوى حسابات الكاشير والمطبخ ولا يمكنه ترقيتهم
@@ -351,6 +386,7 @@ export async function updateUser(
       data: updateData,
       select: {
         id: true,
+        organizationId: true,
         email: true,
         name: true,
         role: true,
@@ -360,6 +396,7 @@ export async function updateUser(
     });
 
     await audit(tx, {
+      organizationId: updated.organizationId,
       userId: actorUserId,
       action: "UPDATE",
       entityType: "User",
@@ -387,7 +424,8 @@ export async function updateUser(
 export async function deleteUser(
   actorUserId: string,
   actorRole: Role,
-  targetUserId: string
+  targetUserId: string,
+  actorOrganizationId?: string
 ): Promise<ManagedUser> {
   const existing = await prisma.user.findUnique({
     where: { id: targetUserId },
@@ -395,6 +433,10 @@ export async function deleteUser(
 
   if (!existing) {
     throw new UserError("USER_NOT_FOUND");
+  }
+
+  if (actorOrganizationId && existing.organizationId !== actorOrganizationId) {
+    throw new UserError("FORBIDDEN");
   }
 
   if (actorUserId === targetUserId) {
@@ -428,6 +470,7 @@ export async function deleteUser(
       data: { isActive: false },
       select: {
         id: true,
+        organizationId: true,
         email: true,
         name: true,
         role: true,
@@ -437,6 +480,7 @@ export async function deleteUser(
     });
 
     await audit(tx, {
+      organizationId: updated.organizationId,
       userId: actorUserId,
       action: "UPDATE",
       entityType: "User",
@@ -457,12 +501,12 @@ export async function deleteUser(
 }
 
 export type EnsureUserResult =
-  | { ok: true; userId: string; name: string; role: Role }
+  | { ok: true; userId: string; name: string; role: Role; organizationId: string }
   | { ok: false; reason: "NOT_AUTHORIZED" | "INACTIVE" };
 
 /**
  * يُستدعى بعد نجاح تسجيل الدخول من Supabase.
- * Bootstrap آمن: أول حساب يدخل (بشرط مطابقته OWNER_EMAIL لو متاحة) بيتسجل Owner،
+ * Bootstrap آمن: أول حساب يدخل (بشرط مطابقته OWNER_EMAIL لو متاحة) بيتسجل Owner داخل الـ Organization الافتراضية،
  * وأي إيميل مش موجود في جدول User مرفوض — المستخدمين بيضافوا من UI الأونر (Phase 9/10).
  */
 export async function ensureLocalUser(authEmail: string): Promise<EnsureUserResult> {
@@ -471,7 +515,13 @@ export async function ensureLocalUser(authEmail: string): Promise<EnsureUserResu
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     if (!existing.isActive) return { ok: false, reason: "INACTIVE" };
-    return { ok: true, userId: existing.id, name: existing.name, role: existing.role };
+    return {
+      ok: true,
+      userId: existing.id,
+      name: existing.name,
+      role: existing.role,
+      organizationId: existing.organizationId,
+    };
   }
 
   const ownerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
@@ -484,24 +534,33 @@ export async function ensureLocalUser(authEmail: string): Promise<EnsureUserResu
   }
 
   const created = await prisma.$transaction(async (tx) => {
+    const org = await ensureDefaultOrganization(tx);
     const user = await tx.user.create({
       data: {
+        organizationId: org.id,
         email,
         name: email.split("@")[0],
         role: isFirst ? "OWNER" : "CASHIER",
       },
     });
     await audit(tx, {
+      organizationId: org.id,
       userId: user.id,
       action: "CREATE",
       entityType: "User",
       entityId: user.id,
-      newValue: { email: user.email, role: user.role },
+      newValue: { email: user.email, role: user.role, organizationId: org.id },
     });
     return user;
   });
 
-  return { ok: true, userId: created.id, name: created.name, role: created.role };
+  return {
+    ok: true,
+    userId: created.id,
+    name: created.name,
+    role: created.role,
+    organizationId: created.organizationId,
+  };
 }
 
 

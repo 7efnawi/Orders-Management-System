@@ -142,11 +142,11 @@ export const PLATFORM_TOKENS: Record<string, PlatformVisualToken> = {
 };
 
 export const DEFAULT_BRAND_TOKEN: BrandVisualToken = {
-  name: "Sushi Dark Kitchen",
-  labelAr: "مطبخ سوشي",
-  labelEn: "Sushi Kitchen",
-  kanji: "鮨",
-  hex: "#71717a",
+  name: "Brand",
+  labelAr: "علامة تجارية",
+  labelEn: "Kitchen Brand",
+  kanji: "BR",
+  hex: "#64748b",
   bgClass: "bg-muted",
   textClass: "text-muted-foreground",
   borderClass: "border-border",
@@ -157,19 +157,66 @@ export const DEFAULT_PLATFORM_TOKEN: PlatformVisualToken = {
   name: "Direct",
   labelAr: "مباشر",
   labelEn: "Direct Order",
-  hex: "#71717a",
+  hex: "#64748b",
   bgClass: "bg-muted",
   textClass: "text-muted-foreground",
   borderClass: "border-border",
 };
 
+const DYNAMIC_COLOR_PALETTE = [
+  { hex: "#2563eb", bgClass: "bg-blue-500/10 dark:bg-blue-500/20", textClass: "text-blue-600 dark:text-blue-400", borderClass: "border-blue-300 dark:border-blue-700", ringClass: "ring-blue-400" },
+  { hex: "#dc2626", bgClass: "bg-red-500/10 dark:bg-red-500/20", textClass: "text-red-600 dark:text-red-400", borderClass: "border-red-300 dark:border-red-700", ringClass: "ring-red-400" },
+  { hex: "#059669", bgClass: "bg-emerald-500/10 dark:bg-emerald-500/20", textClass: "text-emerald-600 dark:text-emerald-400", borderClass: "border-emerald-300 dark:border-emerald-700", ringClass: "ring-emerald-400" },
+  { hex: "#d97706", bgClass: "bg-amber-500/10 dark:bg-amber-500/20", textClass: "text-amber-600 dark:text-amber-400", borderClass: "border-amber-300 dark:border-amber-700", ringClass: "ring-amber-400" },
+  { hex: "#7c3aed", bgClass: "bg-violet-500/10 dark:bg-violet-500/20", textClass: "text-violet-600 dark:text-violet-400", borderClass: "border-violet-300 dark:border-violet-700", ringClass: "ring-violet-400" },
+  { hex: "#0891b2", bgClass: "bg-cyan-500/10 dark:bg-cyan-500/20", textClass: "text-cyan-600 dark:text-cyan-400", borderClass: "border-cyan-300 dark:border-cyan-700", ringClass: "ring-cyan-400" },
+];
+
+function deterministicPalette(name: string) {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  }
+  return DYNAMIC_COLOR_PALETTE[hash % DYNAMIC_COLOR_PALETTE.length];
+}
+
+export interface DbBrandVisualOverride {
+  hexColor?: string | null;
+  badgeLabel?: string | null;
+}
+
+export interface DbPlatformVisualOverride {
+  hexColor?: string | null;
+}
+
 /**
- * Resolves a brand name to its visual token with localized labels, Kanji glyph, and color themes.
+ * Resolves a brand name (with optional DB overrides) to its visual token.
  */
-export function getBrandToken(brandName?: string | null): BrandVisualToken {
-  if (!brandName) return DEFAULT_BRAND_TOKEN;
-  const key = brandName.trim().toLowerCase();
-  if (!key) return DEFAULT_BRAND_TOKEN;
+export function getBrandToken(
+  brandName?: string | null,
+  dbOverride?: DbBrandVisualOverride | null
+): BrandVisualToken {
+  const cleanName = brandName?.trim() || "";
+  if (dbOverride?.hexColor || dbOverride?.badgeLabel) {
+    const palette = deterministicPalette(cleanName || "brand");
+    const monogram =
+      dbOverride.badgeLabel?.trim() ||
+      (cleanName ? cleanName.slice(0, 2).toUpperCase() : DEFAULT_BRAND_TOKEN.kanji);
+    return {
+      name: cleanName || DEFAULT_BRAND_TOKEN.name,
+      labelAr: cleanName || DEFAULT_BRAND_TOKEN.labelAr,
+      labelEn: cleanName || DEFAULT_BRAND_TOKEN.labelEn,
+      kanji: monogram,
+      hex: dbOverride.hexColor?.trim() || palette.hex,
+      bgClass: palette.bgClass,
+      textClass: palette.textClass,
+      borderClass: palette.borderClass,
+      ringClass: palette.ringClass,
+    };
+  }
+
+  if (!cleanName) return DEFAULT_BRAND_TOKEN;
+  const key = cleanName.toLowerCase();
 
   if (key.includes("flower") || key.includes("فلاور")) return BRAND_TOKENS.flower;
   if (key.includes("mastery") || key.includes("ماستري")) return BRAND_TOKENS.mastery;
@@ -180,21 +227,43 @@ export function getBrandToken(brandName?: string | null): BrandVisualToken {
     if (key.includes(k)) return token;
   }
 
+  const palette = deterministicPalette(cleanName);
   return {
-    ...DEFAULT_BRAND_TOKEN,
-    name: brandName.trim(),
-    labelAr: brandName.trim(),
-    labelEn: brandName.trim(),
+    name: cleanName,
+    labelAr: cleanName,
+    labelEn: cleanName,
+    kanji: cleanName.slice(0, 2).toUpperCase(),
+    hex: palette.hex,
+    bgClass: palette.bgClass,
+    textClass: palette.textClass,
+    borderClass: palette.borderClass,
+    ringClass: palette.ringClass,
   };
 }
 
 /**
- * Resolves a platform name to its visual token with brand hex colors and localized labels.
+ * Resolves a platform/channel name (with optional DB color override) to its visual token.
  */
-export function getPlatformToken(platformName?: string | null): PlatformVisualToken {
-  if (!platformName) return DEFAULT_PLATFORM_TOKEN;
-  const key = platformName.trim().toLowerCase();
-  if (!key) return DEFAULT_PLATFORM_TOKEN;
+export function getPlatformToken(
+  platformName?: string | null,
+  dbOverride?: DbPlatformVisualOverride | null
+): PlatformVisualToken {
+  const cleanName = platformName?.trim() || "";
+  if (dbOverride?.hexColor) {
+    const palette = deterministicPalette(cleanName || "channel");
+    return {
+      name: cleanName || DEFAULT_PLATFORM_TOKEN.name,
+      labelAr: cleanName || DEFAULT_PLATFORM_TOKEN.labelAr,
+      labelEn: cleanName || DEFAULT_PLATFORM_TOKEN.labelEn,
+      hex: dbOverride.hexColor.trim(),
+      bgClass: palette.bgClass,
+      textClass: palette.textClass,
+      borderClass: palette.borderClass,
+    };
+  }
+
+  if (!cleanName) return DEFAULT_PLATFORM_TOKEN;
+  const key = cleanName.toLowerCase();
 
   if (key.includes("talabat") || key.includes("طلبات")) return PLATFORM_TOKENS.talabat;
   if (key.includes("elmenus") || key.includes("المنيوز") || key.includes("menus")) return PLATFORM_TOKENS.elmenus;
@@ -238,11 +307,15 @@ export function getPlatformToken(platformName?: string | null): PlatformVisualTo
     if (key.includes(k)) return token;
   }
 
+  const palette = deterministicPalette(cleanName);
   return {
-    ...DEFAULT_PLATFORM_TOKEN,
-    name: platformName.trim(),
-    labelAr: platformName.trim(),
-    labelEn: platformName.trim(),
+    name: cleanName,
+    labelAr: cleanName,
+    labelEn: cleanName,
+    hex: palette.hex,
+    bgClass: palette.bgClass,
+    textClass: palette.textClass,
+    borderClass: palette.borderClass,
   };
 }
 
@@ -277,8 +350,8 @@ export function getLoyaltyTier(totalOrders: number | null | undefined): LoyaltyT
   if (count >= 1) {
     return {
       tier: "regular",
-      labelAr: "عميل دائم 🍣",
-      labelEn: "Regular Customer 🍣",
+      labelAr: "عميل دائم ⭐",
+      labelEn: "Regular Customer ⭐",
       colorClass: "text-blue-600 dark:text-blue-400",
       bgClass: "bg-blue-500/10 border-blue-300 dark:border-blue-700",
       iconName: "Smile",

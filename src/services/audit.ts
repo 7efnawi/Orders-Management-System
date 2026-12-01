@@ -11,7 +11,10 @@ import {
 /**
  * جلب قائمة سجلات التدقيق مع دعم الفلترة والترقيم والتضمين
  */
-export async function listAuditLogs(filters?: AuditLogFilter): Promise<{
+export async function listAuditLogs(
+  organizationId: string,
+  filters?: AuditLogFilter
+): Promise<{
   logs: AuditLogWithUser[];
   total: number;
   page: number;
@@ -22,7 +25,10 @@ export async function listAuditLogs(filters?: AuditLogFilter): Promise<{
   const limit = Math.max(1, Math.min(100, filters?.limit ?? 25));
   const skip = (page - 1) * limit;
 
-  const where = buildAuditWhereClause(filters);
+  const where = {
+    ...buildAuditWhereClause(filters),
+    organizationId,
+  };
 
   const [total, logs] = await Promise.all([
     prisma.auditLog.count({ where }),
@@ -56,11 +62,17 @@ export async function listAuditLogs(filters?: AuditLogFilter): Promise<{
 /**
  * حساب إحصائيات التدقيق التجميعية الحية من قاعدة البيانات
  */
-export async function getAuditStats(dateRange?: {
-  startDate?: string;
-  endDate?: string;
-}): Promise<AuditSummaryStats> {
-  const where = buildAuditWhereClause(dateRange);
+export async function getAuditStats(
+  organizationId: string,
+  dateRange?: {
+    startDate?: string;
+    endDate?: string;
+  }
+): Promise<AuditSummaryStats> {
+  const where = {
+    ...buildAuditWhereClause(dateRange),
+    organizationId,
+  };
 
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
@@ -102,9 +114,12 @@ export async function getAuditStats(dateRange?: {
 /**
  * استرجاع سجل تدقيق فردي بالمعرّف مع بيانات المستخدم
  */
-export async function getAuditLogById(id: string): Promise<AuditLogWithUser | null> {
-  const log = await prisma.auditLog.findUnique({
-    where: { id },
+export async function getAuditLogById(
+  organizationId: string,
+  id: string
+): Promise<AuditLogWithUser | null> {
+  const log = await prisma.auditLog.findFirst({
+    where: { id, organizationId },
     include: {
       user: {
         select: {

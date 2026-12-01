@@ -1,17 +1,21 @@
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
 import { STANDARD_PLATFORM_NAMES, STANDARD_BRAND_NAMES } from "../src/lib/reports";
+import { ensureDefaultOrganization } from "../src/services/organization";
 
 async function cleanupTestPlatformsAndBrands() {
   console.log("🧹 Starting test platforms and brands cleanup...");
+  const org = await ensureDefaultOrganization();
+  const organizationId = org.id;
 
   // 1. Ensure all standard platforms exist and are active
   const standardPlatformsMap = new Map<string, string>();
   for (const name of STANDARD_PLATFORM_NAMES) {
+    const key = name.toLowerCase().replace(/\s+/g, "");
     const p = await prisma.platform.upsert({
-      where: { name },
+      where: { organizationId_name: { organizationId, name } },
       update: { isActive: true },
-      create: { name, isActive: true },
+      create: { organizationId, name, key, isActive: true },
     });
     standardPlatformsMap.set(name, p.id);
     console.log(`  ✓ Canonical platform ensured: ${name} (${p.id})`);
@@ -21,9 +25,9 @@ async function cleanupTestPlatformsAndBrands() {
   const standardBrandsMap = new Map<string, string>();
   for (const name of STANDARD_BRAND_NAMES) {
     const b = await prisma.brand.upsert({
-      where: { name },
+      where: { organizationId_name: { organizationId, name } },
       update: { isActive: true },
-      create: { name, isActive: true },
+      create: { organizationId, name, isActive: true },
     });
     standardBrandsMap.set(name, b.id);
     console.log(`  ✓ Canonical brand ensured: ${name} (${b.id})`);

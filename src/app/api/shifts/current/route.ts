@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const cashierId = searchParams.get("cashierId") || user.id;
 
-    const shift = await getCurrentOpenShift(cashierId);
+    const shift = await getCurrentOpenShift(user.organizationId, cashierId);
     return NextResponse.json({ shift });
   });
 }

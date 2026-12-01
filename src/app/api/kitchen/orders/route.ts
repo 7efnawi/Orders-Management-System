@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
     const brandId = searchParams.get("brandId") || undefined;
     const includeReady = searchParams.get("includeReady") === "true";
 
-    const orders = await listKitchenOrders({
+    const orders = await listKitchenOrders(user.organizationId, {
       brandId,
       includeReady,
     });

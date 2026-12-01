@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     const limit = limitStr ? parseInt(limitStr, 10) : undefined;
     const offset = offsetStr ? parseInt(offsetStr, 10) : undefined;
 
-    const result = await listExpenses({
+    const result = await listExpenses(user.organizationId, {
       startDate,
       endDate,
       date,
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
     if (isResponse(user)) return user;
 
     const body = createExpenseSchema.parse(await request.json());
-    const expense = await createExpense(user.id, body);
+    const expense = await createExpense(user.id, user.organizationId, body);
     return NextResponse.json(expense, { status: 201 });
   });
 }

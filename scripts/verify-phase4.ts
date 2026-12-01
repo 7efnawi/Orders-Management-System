@@ -17,6 +17,7 @@ import {
   listOrders,
   getOrderById,
 } from "../src/services/orders";
+import { ensureDefaultOrganization } from "../src/services/organization";
 
 console.log("================================================================================");
 console.log("🚀 STARTING PHASE 4 AUTOMATED VERIFICATION & INTEGRATION TEST SUITE");
@@ -27,21 +28,24 @@ async function runPhase4Verification() {
   // STEP 1: Check or Seed Test Lookup Data
   // ─────────────────────────────────────────────────────────────────────────────
   console.log("📍 [Step 1/8] Checking & seeding test lookup data...");
+  const org = await ensureDefaultOrganization();
+  const orgId = org.id;
 
   // Seed / Upsert Brand
   const testBrand = await prisma.brand.upsert({
-    where: { name: "Verification Brand Sushi" },
+    where: { organizationId_name: { organizationId: orgId, name: "Verification Brand Sushi" } },
     update: { isActive: true },
-    create: { name: "Verification Brand Sushi", isActive: true },
+    create: { organizationId: orgId, name: "Verification Brand Sushi", isActive: true },
   });
 
   // Seed / Upsert Category
   let testCategory = await prisma.category.findFirst({
-    where: { brandId: testBrand.id, name: "Verification Rolls" },
+    where: { organizationId: orgId, brandId: testBrand.id, name: "Verification Rolls" },
   });
   if (!testCategory) {
     testCategory = await prisma.category.create({
       data: {
+        organizationId: orgId,
         brandId: testBrand.id,
         name: "Verification Rolls",
         sortOrder: 1,
@@ -52,11 +56,12 @@ async function runPhase4Verification() {
 
   // Seed / Upsert Products
   let productA = await prisma.product.findFirst({
-    where: { categoryId: testCategory.id, name: "Verification Dragon Roll" },
+    where: { organizationId: orgId, categoryId: testCategory.id, name: "Verification Dragon Roll" },
   });
   if (!productA) {
     productA = await prisma.product.create({
       data: {
+        organizationId: orgId,
         categoryId: testCategory.id,
         name: "Verification Dragon Roll",
         price: new Prisma.Decimal(120.0),
@@ -66,11 +71,12 @@ async function runPhase4Verification() {
   }
 
   let productB = await prisma.product.findFirst({
-    where: { categoryId: testCategory.id, name: "Verification California Roll" },
+    where: { organizationId: orgId, categoryId: testCategory.id, name: "Verification California Roll" },
   });
   if (!productB) {
     productB = await prisma.product.create({
       data: {
+        organizationId: orgId,
         categoryId: testCategory.id,
         name: "Verification California Roll",
         price: new Prisma.Decimal(80.0),
@@ -81,16 +87,26 @@ async function runPhase4Verification() {
 
   // Seed / Upsert Platform
   const testPlatform = await prisma.platform.upsert({
-    where: { name: "Verification Talabat" },
+    where: { organizationId_name: { organizationId: orgId, name: "Verification Talabat" } },
     update: { isActive: true },
-    create: { name: "Verification Talabat", isActive: true },
+    create: {
+      organizationId: orgId,
+      name: "Verification Talabat",
+      key: "verification-talabat",
+      isActive: true,
+    },
   });
 
   // Seed / Upsert Delivery Zone
   const testZone = await prisma.deliveryZone.upsert({
-    where: { name: "Verification Zone Maadi" },
+    where: { organizationId_name: { organizationId: orgId, name: "Verification Zone Maadi" } },
     update: { fee: new Prisma.Decimal(25.0), isActive: true },
-    create: { name: "Verification Zone Maadi", fee: new Prisma.Decimal(25.0), isActive: true },
+    create: {
+      organizationId: orgId,
+      name: "Verification Zone Maadi",
+      fee: new Prisma.Decimal(25.0),
+      isActive: true,
+    },
   });
 
   // Seed / Upsert Cashier & Manager Users
@@ -98,6 +114,7 @@ async function runPhase4Verification() {
     where: { email: "cashier-verify@sushi.local" },
     update: { role: Role.CASHIER, isActive: true },
     create: {
+      organizationId: orgId,
       email: "cashier-verify@sushi.local",
       name: "Verification Cashier",
       role: Role.CASHIER,
@@ -109,6 +126,7 @@ async function runPhase4Verification() {
     where: { email: "manager-verify@sushi.local" },
     update: { role: Role.MANAGER, isActive: true },
     create: {
+      organizationId: orgId,
       email: "manager-verify@sushi.local",
       name: "Verification Manager",
       role: Role.MANAGER,
@@ -125,7 +143,7 @@ async function runPhase4Verification() {
 
   const phoneCustomerA = "01099998877";
   const orderA = await createOrder(
-    { id: cashierUser.id, role: cashierUser.role },
+    { id: cashierUser.id, role: cashierUser.role, organizationId: orgId },
     {
       brandId: testBrand.id,
       platformId: testPlatform.id,
@@ -182,27 +200,27 @@ async function runPhase4Verification() {
   console.log("\n📍 [Step 3/8] Advancing Order A lifecycle (NEW -> CONFIRMED -> PREPARING -> READY -> OUT_FOR_DELIVERY -> DELIVERED)...");
 
   // 1. CONFIRMED
-  const confirmedOrder = await transitionOrderStatus(cashierUser.id, orderA.id, OrderStatus.CONFIRMED);
+  const confirmedOrder = await transitionOrderStatus(cashierUser.id, orgId, orderA.id, OrderStatus.CONFIRMED);
   assert.strictEqual(confirmedOrder.status, OrderStatus.CONFIRMED);
   assert.ok(confirmedOrder.confirmedAt, "confirmedAt timestamp must be recorded");
 
   // 2. PREPARING
-  const preparingOrder = await transitionOrderStatus(cashierUser.id, orderA.id, OrderStatus.PREPARING);
+  const preparingOrder = await transitionOrderStatus(cashierUser.id, orgId, orderA.id, OrderStatus.PREPARING);
   assert.strictEqual(preparingOrder.status, OrderStatus.PREPARING);
   assert.ok(preparingOrder.preparingAt, "preparingAt timestamp must be recorded");
 
   // 3. READY
-  const readyOrder = await transitionOrderStatus(cashierUser.id, orderA.id, OrderStatus.READY);
+  const readyOrder = await transitionOrderStatus(cashierUser.id, orgId, orderA.id, OrderStatus.READY);
   assert.strictEqual(readyOrder.status, OrderStatus.READY);
   assert.ok(readyOrder.readyAt, "readyAt timestamp must be recorded");
 
   // 4. OUT_FOR_DELIVERY
-  const outOrder = await transitionOrderStatus(cashierUser.id, orderA.id, OrderStatus.OUT_FOR_DELIVERY);
+  const outOrder = await transitionOrderStatus(cashierUser.id, orgId, orderA.id, OrderStatus.OUT_FOR_DELIVERY);
   assert.strictEqual(outOrder.status, OrderStatus.OUT_FOR_DELIVERY);
   assert.ok(outOrder.outForDeliveryAt, "outForDeliveryAt timestamp must be recorded");
 
   // 5. DELIVERED
-  const deliveredOrder = await transitionOrderStatus(cashierUser.id, orderA.id, OrderStatus.DELIVERED);
+  const deliveredOrder = await transitionOrderStatus(cashierUser.id, orgId, orderA.id, OrderStatus.DELIVERED);
   assert.strictEqual(deliveredOrder.status, OrderStatus.DELIVERED);
   assert.ok(deliveredOrder.deliveredAt, "deliveredAt timestamp must be recorded");
 
@@ -226,7 +244,7 @@ async function runPhase4Verification() {
 
   await assert.rejects(
     async () => {
-      await transitionOrderStatus(cashierUser.id, orderA.id, OrderStatus.CANCELLED, CancelReason.CUSTOMER_CHANGED_MIND);
+      await transitionOrderStatus(cashierUser.id, orgId, orderA.id, OrderStatus.CANCELLED, CancelReason.CUSTOMER_CHANGED_MIND);
     },
     /TERMINAL_STATUS/,
     "DELIVERED -> CANCELLED transition must throw TERMINAL_STATUS error"
@@ -234,7 +252,7 @@ async function runPhase4Verification() {
 
   await assert.rejects(
     async () => {
-      await transitionOrderStatus(cashierUser.id, orderA.id, OrderStatus.PREPARING);
+      await transitionOrderStatus(cashierUser.id, orgId, orderA.id, OrderStatus.PREPARING);
     },
     /TERMINAL_STATUS/,
     "DELIVERED -> PREPARING backwards transition must throw TERMINAL_STATUS error"
@@ -248,7 +266,7 @@ async function runPhase4Verification() {
   console.log("\n📍 [Step 5/8] Testing Order B cancellation & mandatory cancelReason enforcement...");
 
   const orderB = await createOrder(
-    { id: cashierUser.id, role: cashierUser.role },
+    { id: cashierUser.id, role: cashierUser.role, organizationId: orgId },
     {
       brandId: testBrand.id,
       platformId: testPlatform.id,
@@ -264,7 +282,7 @@ async function runPhase4Verification() {
   // Cancellation without reason must FAIL
   await assert.rejects(
     async () => {
-      await transitionOrderStatus(cashierUser.id, orderB.id, OrderStatus.CANCELLED, null);
+      await transitionOrderStatus(cashierUser.id, orgId, orderB.id, OrderStatus.CANCELLED, null);
     },
     /CANCEL_REASON_REQUIRED/,
     "Cancelling without reason must fail"
@@ -273,6 +291,7 @@ async function runPhase4Verification() {
   // Cancellation with valid reason must SUCCEED
   const cancelledOrderB = await transitionOrderStatus(
     cashierUser.id,
+    orgId,
     orderB.id,
     OrderStatus.CANCELLED,
     CancelReason.CUSTOMER_CHANGED_MIND
@@ -301,7 +320,7 @@ async function runPhase4Verification() {
   console.log("\n📍 [Step 6/8] Cashier creates Order C requesting discount (Pending workflow)...");
 
   const orderC = await createOrder(
-    { id: cashierUser.id, role: cashierUser.role },
+    { id: cashierUser.id, role: cashierUser.role, organizationId: orgId },
     {
       brandId: testBrand.id,
       platformId: testPlatform.id,
@@ -331,7 +350,7 @@ async function runPhase4Verification() {
   // Non-manager cannot approve
   await assert.rejects(
     async () => {
-      await decideDiscount({ id: cashierUser.id, role: cashierUser.role }, orderC.id, "APPROVED");
+      await decideDiscount({ id: cashierUser.id, role: cashierUser.role, organizationId: orgId }, orderC.id, "APPROVED");
     },
     /FORBIDDEN/,
     "Cashier cannot approve discounts"
@@ -339,7 +358,7 @@ async function runPhase4Verification() {
 
   // Manager approves
   const approvedOrderC = await decideDiscount(
-    { id: managerUser.id, role: managerUser.role },
+    { id: managerUser.id, role: managerUser.role, organizationId: orgId },
     orderC.id,
     "APPROVED"
   );
@@ -366,40 +385,40 @@ async function runPhase4Verification() {
   console.log("\n📍 [Step 8/8] Testing order filtering and list queries...");
 
   // 1. Filter by Brand
-  const brandOrders = await listOrders({ brandId: testBrand.id });
+  const brandOrders = await listOrders(orgId, { brandId: testBrand.id });
   const brandOrderIds = brandOrders.map((o) => o.id);
   assert.ok(brandOrderIds.includes(orderA.id), "Brand filter must include Order A");
   assert.ok(brandOrderIds.includes(orderB.id), "Brand filter must include Order B");
   assert.ok(brandOrderIds.includes(orderC.id), "Brand filter must include Order C");
 
   // 2. Filter by Platform
-  const platformOrders = await listOrders({ platformId: testPlatform.id });
+  const platformOrders = await listOrders(orgId, { platformId: testPlatform.id });
   const platformOrderIds = platformOrders.map((o) => o.id);
   assert.ok(platformOrderIds.includes(orderA.id), "Platform filter must include Order A");
 
   // 3. Filter by Status (DELIVERED)
-  const deliveredOrders = await listOrders({ status: OrderStatus.DELIVERED });
+  const deliveredOrders = await listOrders(orgId, { status: OrderStatus.DELIVERED });
   const deliveredIds = deliveredOrders.map((o) => o.id);
   assert.ok(deliveredIds.includes(orderA.id), "Delivered query must include Order A");
   assert.ok(!deliveredIds.includes(orderB.id), "Delivered query must NOT include cancelled Order B");
 
   // 4. Filter by Status (CANCELLED)
-  const cancelledOrders = await listOrders({ status: OrderStatus.CANCELLED });
+  const cancelledOrders = await listOrders(orgId, { status: OrderStatus.CANCELLED });
   const cancelledIds = cancelledOrders.map((o) => o.id);
   assert.ok(cancelledIds.includes(orderB.id), "Cancelled query must include Order B");
   assert.ok(!cancelledIds.includes(orderA.id), "Cancelled query must NOT include delivered Order A");
 
   // 5. Search by Order Number
-  const searchByNumber = await listOrders({ search: orderA.orderNumber });
+  const searchByNumber = await listOrders(orgId, { search: orderA.orderNumber });
   assert.strictEqual(searchByNumber.length >= 1, true, "Search by order number should find Order A");
   assert.strictEqual(searchByNumber[0].id, orderA.id, "First result should be Order A");
 
   // 6. Search by Customer Phone
-  const searchByPhone = await listOrders({ search: phoneCustomerA });
+  const searchByPhone = await listOrders(orgId, { search: phoneCustomerA });
   assert.ok(searchByPhone.some((o) => o.id === orderA.id), "Search by phone should match Order A");
 
   // 7. Full Details getOrderById
-  const fullDetails = await getOrderById(orderA.id);
+  const fullDetails = await getOrderById(orgId, orderA.id);
   assert.ok(fullDetails, "getOrderById must return complete record");
   assert.strictEqual(fullDetails.items.length, 2, "Full details must include items");
   assert.ok(fullDetails.customer, "Full details must include customer");

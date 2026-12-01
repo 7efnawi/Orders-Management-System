@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const includeInactive = searchParams.get("includeInactive") === "true";
 
-    const zones = await listDeliveryZones(includeInactive);
+    const zones = await listDeliveryZones(user.organizationId, includeInactive);
     return NextResponse.json({ zones });
   });
 }
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     if (isResponse(user)) return user;
 
     const body = createZoneSchema.parse(await request.json());
-    const zone = await createDeliveryZone(user.id, body);
+    const zone = await createDeliveryZone(user.id, user.organizationId, body);
     return NextResponse.json(zone, { status: 201 });
   });
 }

@@ -45,7 +45,12 @@ export async function GET(request: NextRequest) {
 
     const search = searchParams.get("search") || undefined;
 
-    const users = await listUsers({ role, isActive, search });
+    const users = await listUsers({
+      organizationId: user.organizationId,
+      role,
+      isActive,
+      search,
+    });
     return NextResponse.json({ users });
   });
 }
@@ -60,7 +65,7 @@ export async function POST(request: NextRequest) {
 
     const createdUser = await createUser(
       user.id,
-      { ...body, tempPassword },
+      { ...body, organizationId: user.organizationId, tempPassword },
       user.role
     );
     return NextResponse.json({ user: createdUser, tempPassword }, { status: 201 });

@@ -6,6 +6,7 @@ import {
   requestDiscount,
 } from "../src/services/orders";
 import { searchCustomersByPhone } from "../src/services/customers";
+import { DEFAULT_ORGANIZATION_ID } from "../src/services/organization";
 
 console.log("Starting Customer & Order Service Layer Verification Tests...\n");
 
@@ -15,16 +16,20 @@ async function runServiceTests() {
   console.log("Step 1: Testing customer service interface & unit behaviors...");
   
   // Test customer search prefix guards
-  const emptySearch1 = await searchCustomersByPhone("");
+  const emptySearch1 = await searchCustomersByPhone(DEFAULT_ORGANIZATION_ID, "");
   assert.deepStrictEqual(emptySearch1, []);
-  const emptySearch2 = await searchCustomersByPhone("12");
+  const emptySearch2 = await searchCustomersByPhone(DEFAULT_ORGANIZATION_ID, "12");
   assert.deepStrictEqual(emptySearch2, []);
 
   console.log("✓ Customer search prefix guards verified");
 
   console.log("\nStep 2: Testing Order Creation validations & business logic rules...");
 
-  const testCashier = { id: "user-cashier-1", role: Role.CASHIER };
+  const testCashier = {
+    id: "user-cashier-1",
+    role: Role.CASHIER,
+    organizationId: DEFAULT_ORGANIZATION_ID,
+  };
 
   // Empty items validation
   await assert.rejects(

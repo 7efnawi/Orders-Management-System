@@ -3,6 +3,29 @@
 > Architecture Decision Record مبسّط — يتحدث **في نفس اللحظة** مع أي تغيير (Directives §0).
 > الإدخال الجديد فوق، والأقدم تحت.
 
+## [2026-12-01] المرحلة 3A: عزل تعدد المستأجرين (Multi-Tenancy)، إزالة الهوية المخصصة (De-branding)، ومحرك الضريبة والعمولات
+**النوع:** SaaS Architecture, Database Schema Migration & Commercialization (`Phase 3A`)
+**الخطط المرجعية:** `docs/plans/2026-12-01-commercial-saas-master-plan.md`، `docs/plans/2026-12-01-phase3a-debranding-multitenant-plan.md`
+**الدافع والمشكلة:**
+- النظام كان مصمماً لمنشأة واحدة (Sushi Flower) مع قيم ثابتة في الشفرة (`STANDARD_PLATFORMS` مع تعطيل تلقائي لأي قناة غيرها، ألوان وشارات براندات السوشي، وتجاهل الضريبة وعمولات منصات التوصيل في حساب صافي الربح).
+- لتحويل المنتج إلى نظام SaaS تجاري قابل للبيع لمختلف المطاعم والمطابخ السحابية والكافيهات، لزم تطبيق عزل كامل للبيانات على مستوى المنظمة (`Organization`)، وتحويل البراندات والقنوات والضريبة والعملة إلى إعدادات ديناميكية من قاعدة البيانات.
+**التعديلات المعمارية المنفذة:**
+1. **مخطط قاعدة البيانات والهجرة (`prisma/schema.prisma`, `prisma/migrations/20261201000000_phase3a_debranding_multitenant/migration.sql`):**
+   - إضافة نموذج الجذر `Organization` وتعداد `OrganizationPlan` (`FREE` | `PRO` | `ENTERPRISE`) عبر `src/types/enums.ts`.
+   - ربط كل الجداول التشغيلية (`User`, `Brand`, `Category`, `Product`, `Platform`, `DeliveryZone`, `DeliveryDriver`, `Customer`, `Order`, `ExpenseType`, `Expense`, `Shift`, `DailyClosing`, `AuditLog`, `StoreSettings`) بعمود `organizationId` إلزامي ومفهرس، مع تحويل قيود التفرد إلى مفاتيح مركبة داخل كل مستأجر (`@@unique([organizationId, name])` وغيرها).
+   - إضافة حقول التخصيص والمحاسبة: `Brand` (`hexColor`, `badgeLabel`, `isDefault`), `Platform` (`key`, `hexColor`, `commissionRate`, `isDirect`), `Order` (`taxAmount`, `platformCommission`), `StoreSettings` (`organizationId @unique`, `taxRate`, `currencyCode`, `defaultLocale`, `industryPreset`).
+2. **عزل الجلسات والخدمات والـ API (`src/lib/auth.ts`, `src/services/organization.ts`, `src/services/*`, `src/app/api/*`, `src/app/[locale]/*`):**
+   - تضمين `organizationId` و `organizationName` في `SessionUser` والتحقق من نشاط المنظمة، وإضافة `assertTenantScope(resourceOrgId, actorOrgId)`.
+   - تمرير `organizationId` وعزله في كافة دوال الخدمات ومسارات الـ API وصفحات لوحة التحكم، مع قفل تسلسل الطلبات لكل مستأجر على حدة (`order_seq_${organizationId}_${dateStr}`).
+   - إضافة مسارات إدارة المنظمة والعلامات وقنوات البيع (`/api/organizations`, `/api/menu/brands/[id]`, `/api/lookups/platforms`, `/api/lookups/platforms/[id]`).
+3. **إزالة التخصيص القسري (De-branding) ومحرك صافي الربح والضريبة:**
+   - إزالة حلقة التعطيل التلقائي لـ `STANDARD_PLATFORMS` من `src/services/lookups.ts` واستبدالها ببذر قنوات مبدئية فقط عند فراغ المنظمة، ودعم الألوان المخصصة من قاعدة البيانات مع تدرج حتمي (Deterministic Hash Palette) في `src/lib/visualTokens.ts`.
+   - حساب الضريبة (`taxAmount`) وعمولة المنصة (`platformCommission`) لكل طلب عبر `src/lib/orderStateMachine.ts` و`src/services/orders.ts`، وتحديث معادلة صافي الربح في `src/lib/reports.ts` لتصبح `netProfit = netRevenue - totalCommissions - totalExpenses` مع تضمين كافة البراندات والقنوات المخصصة افتراضياً (`standardOnly = false`).
+4. **واجهة الإعدادات والتجارب المتعددة (`src/components/settings/*`, `prisma/seed.ts`):**
+   - إضافة إعدادات الضريبة (`taxRate`) ورمز العملة (`currencyCode`) ونوع النشاط (`industryPreset`) وتجربة المعاينة الحرارية المحايدة في `SettingsForm`، وإنشاء بطاقة `BrandsChannelsCard` لإدارة البراندات والقنوات وعمولاتها.
+   - إنشاء `prisma/seed.ts` ببذور متعددة الأنشطة (`--preset=burger-cafe | cloud-kitchen | general`) وإضافة حزمة اختبارات الوحدة والعزل `tests/helpers/phase3a-multitenant.test.ts`.
+   - **ملاحظة نشر قاعدة البيانات:** ملف الهجرة `20261201000000_phase3a_debranding_multitenant/migration.sql` جاهز ومُولّد في الـ client (`prisma generate`) ويُطبَّق على Supabase فور إتاحة الاتصال عبر `npx prisma migrate deploy`.
+
 ## [2026-09-19] تحسين تجربة شريط التنقل: ملء الشريط بالعمليات التشغيلية وتصحيح قص القائمة المنسدلة عبر TDD
 **النوع:** UX, Bugfix & Navigation Architecture (TDD)
 **الدافع والمشكلة:**

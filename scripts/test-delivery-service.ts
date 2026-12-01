@@ -8,6 +8,7 @@ import {
   updateDeliveryDriver,
   assignDriverToOrder,
 } from "../src/services/delivery";
+import { DEFAULT_ORGANIZATION_ID } from "../src/services/organization";
 
 console.log("Starting Delivery Service Layer Verification Tests...\n");
 
@@ -15,11 +16,12 @@ async function runDeliveryServiceTests() {
   console.log("Step 1: Testing Zone input validations...");
 
   const testUserId = "user-test-admin";
+  const orgId = DEFAULT_ORGANIZATION_ID;
 
   // Zone: invalid name
   await assert.rejects(
     async () => {
-      await createDeliveryZone(testUserId, { name: "   ", fee: 10 });
+      await createDeliveryZone(testUserId, orgId, { name: "   ", fee: 10 });
     },
     /INVALID_NAME/
   );
@@ -27,7 +29,7 @@ async function runDeliveryServiceTests() {
   // Zone: negative fee
   await assert.rejects(
     async () => {
-      await createDeliveryZone(testUserId, { name: "Zone A", fee: -5 });
+      await createDeliveryZone(testUserId, orgId, { name: "Zone A", fee: -5 });
     },
     /INVALID_FEE/
   );
@@ -35,7 +37,7 @@ async function runDeliveryServiceTests() {
   // Zone update: empty zoneId
   await assert.rejects(
     async () => {
-      await updateDeliveryZone(testUserId, "", { fee: 20 });
+      await updateDeliveryZone(testUserId, orgId, "", { fee: 20 });
     },
     /INVALID_ZONE_ID/
   );
@@ -43,7 +45,7 @@ async function runDeliveryServiceTests() {
   // Zone update: empty name
   await assert.rejects(
     async () => {
-      await updateDeliveryZone(testUserId, "z-1", { name: "  " });
+      await updateDeliveryZone(testUserId, orgId, "z-1", { name: "  " });
     },
     /INVALID_NAME/
   );
@@ -51,7 +53,7 @@ async function runDeliveryServiceTests() {
   // Zone update: negative fee
   await assert.rejects(
     async () => {
-      await updateDeliveryZone(testUserId, "z-1", { fee: -10 });
+      await updateDeliveryZone(testUserId, orgId, "z-1", { fee: -10 });
     },
     /INVALID_FEE/
   );
@@ -63,7 +65,7 @@ async function runDeliveryServiceTests() {
   // Driver: invalid name
   await assert.rejects(
     async () => {
-      await createDeliveryDriver(testUserId, { name: "", type: DriverType.OWN });
+      await createDeliveryDriver(testUserId, orgId, { name: "", type: DriverType.OWN });
     },
     /INVALID_NAME/
   );
@@ -71,7 +73,7 @@ async function runDeliveryServiceTests() {
   // Driver: invalid type
   await assert.rejects(
     async () => {
-      await createDeliveryDriver(testUserId, { name: "Driver X", type: "INVALID" as unknown as DriverType });
+      await createDeliveryDriver(testUserId, orgId, { name: "Driver X", type: "INVALID" as unknown as DriverType });
     },
     /INVALID_DRIVER_TYPE/
   );
@@ -79,7 +81,7 @@ async function runDeliveryServiceTests() {
   // Driver update: empty driverId
   await assert.rejects(
     async () => {
-      await updateDeliveryDriver(testUserId, "", { name: "Driver Y" });
+      await updateDeliveryDriver(testUserId, orgId, "", { name: "Driver Y" });
     },
     /INVALID_DRIVER_ID/
   );
@@ -87,7 +89,7 @@ async function runDeliveryServiceTests() {
   // Driver update: empty name
   await assert.rejects(
     async () => {
-      await updateDeliveryDriver(testUserId, "d-1", { name: "  " });
+      await updateDeliveryDriver(testUserId, orgId, "d-1", { name: "  " });
     },
     /INVALID_NAME/
   );
@@ -95,7 +97,7 @@ async function runDeliveryServiceTests() {
   // Driver update: invalid type
   await assert.rejects(
     async () => {
-      await updateDeliveryDriver(testUserId, "d-1", { type: "UNKNOWN" as unknown as DriverType });
+      await updateDeliveryDriver(testUserId, orgId, "d-1", { type: "UNKNOWN" as unknown as DriverType });
     },
     /INVALID_DRIVER_TYPE/
   );
@@ -107,7 +109,7 @@ async function runDeliveryServiceTests() {
   // Empty orderId
   await assert.rejects(
     async () => {
-      await assignDriverToOrder(testUserId, "", "d-1");
+      await assignDriverToOrder(testUserId, orgId, "", "d-1");
     },
     /INVALID_ORDER_ID/
   );
@@ -115,7 +117,7 @@ async function runDeliveryServiceTests() {
   // Empty driverId
   await assert.rejects(
     async () => {
-      await assignDriverToOrder(testUserId, "o-1", "");
+      await assignDriverToOrder(testUserId, orgId, "o-1", "");
     },
     /INVALID_DRIVER_ID/
   );

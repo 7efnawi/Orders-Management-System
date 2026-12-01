@@ -26,7 +26,7 @@ export async function POST(
       notes = parsed?.notes;
     }
 
-    const result = await closeShift(user.id, id, notes);
+    const result = await closeShift(user.id, user.organizationId, id, notes);
     return NextResponse.json(result);
   });
 }

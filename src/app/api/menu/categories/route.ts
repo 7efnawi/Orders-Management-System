@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     const { brandId } = querySchema.parse(
       Object.fromEntries(new URL(request.url).searchParams)
     );
-    return NextResponse.json({ categories: await getMenuTree(brandId) });
+    return NextResponse.json({ categories: await getMenuTree(user.organizationId, brandId) });
   });
 }
 
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     if (isResponse(user)) return user;
 
     const body = createSchema.parse(await request.json());
-    const category = await createCategory(user.id, body);
+    const category = await createCategory(user.id, user.organizationId, body);
     return NextResponse.json(category, { status: 201 });
   });
 }

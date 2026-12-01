@@ -18,7 +18,7 @@ export default async function CustomersPage({
     redirect("/");
   }
 
-  const initialData = await listCustomers({ page: 1, limit: 25 });
+  const initialData = await listCustomers(user.organizationId, { page: 1, limit: 25 });
 
   // Safe serialization for Next.js App Router boundary
   const serialized = JSON.parse(JSON.stringify(initialData));

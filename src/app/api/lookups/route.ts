@@ -9,10 +9,10 @@ export async function GET() {
     if (isResponse(user)) return user;
 
     const [platforms, zones, drivers, brands] = await Promise.all([
-      listPlatforms(),
-      listDeliveryZones(),
-      listDeliveryDrivers(),
-      listBrands(),
+      listPlatforms(user.organizationId),
+      listDeliveryZones(user.organizationId),
+      listDeliveryDrivers(user.organizationId),
+      listBrands(user.organizationId),
     ]);
 
     return NextResponse.json({

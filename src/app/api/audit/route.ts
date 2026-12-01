@@ -24,8 +24,9 @@ export const auditQuerySchema = z.object({
 });
 
 export async function GET(request: NextRequest) {
+  let actorUser;
   try {
-    await requireRole("OWNER");
+    actorUser = await requireRole("OWNER");
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json(
@@ -65,8 +66,8 @@ export async function GET(request: NextRequest) {
 
     const query = validation.data;
     const [{ logs, total, page, limit, totalPages }, stats] = await Promise.all([
-      listAuditLogs(query),
-      getAuditStats({
+      listAuditLogs(actorUser.organizationId, query),
+      getAuditStats(actorUser.organizationId, {
         startDate: query.startDate,
         endDate: query.endDate,
       }),

@@ -355,7 +355,7 @@ export function ManagerDashboard({ user, overview }: ManagerDashboardProps) {
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 <UtensilsCrossed className="size-3.5" />
-                <span>مراحل تجهيز السوشي الحالية</span>
+                <span>{t("cashier.pipeline")}</span>
               </span>
               <Link href="/orders" className="text-xs font-semibold text-primary hover:underline">
                 {t("liveOrdersBtn")}
