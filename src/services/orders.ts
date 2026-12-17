@@ -11,6 +11,10 @@ import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { assertTenantScope } from "@/lib/auth";
 import {
+  calculateOrderCogsAndDeductions,
+  type OrderBomLine,
+} from "@/lib/inventory";
+import {
   assertTransition,
   calculateOrderTotals,
   calculatePlatformCommission,
@@ -115,7 +119,8 @@ export async function createOrder(
   const maxAttempts = 3;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      return await prisma.$transaction(async (tx) => {
+      const depletedIngredientIds: string[] = [];
+      const order = await prisma.$transaction(async (tx) => {
     // 1. Validate Brand, Platform, Settings, and Products within this tenant
     const [brand, platform, storeSettings] = await Promise.all([
       tx.brand.findUnique({ where: { id: input.brandId } }),
@@ -128,15 +133,40 @@ export async function createOrder(
 
     const productIds = input.items.map((i) => i.productId);
     const uniqueProductIds = Array.from(new Set(productIds));
-    const products = await tx.product.findMany({
-      where: { id: { in: uniqueProductIds }, organizationId, isActive: true },
-    });
+    const [products, recipeRows] = await Promise.all([
+      tx.product.findMany({
+        where: { id: { in: uniqueProductIds }, organizationId, isActive: true },
+      }),
+      tx.recipeItem.findMany({
+        where: { organizationId, productId: { in: uniqueProductIds } },
+        include: {
+          ingredient: {
+            select: { id: true, averageCost: true },
+          },
+        },
+      }),
+    ]);
 
     if (products.length !== uniqueProductIds.length) {
       throw new Error("INVALID_PRODUCTS: Some selected products are inactive or not found");
     }
 
     const productMap = new Map(products.map((p) => [p.id, p]));
+    const recipeMap = new Map<string, OrderBomLine[]>();
+    for (const ri of recipeRows) {
+      const list = recipeMap.get(ri.productId) ?? [];
+      list.push({
+        ingredientId: ri.ingredientId,
+        quantity: ri.quantity,
+        averageCost: ri.ingredient.averageCost,
+      });
+      recipeMap.set(ri.productId, list);
+    }
+
+    const cogsResult = calculateOrderCogsAndDeductions(
+      input.items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+      recipeMap
+    );
 
     // 2. Fetch driver and zone for delivery fee calculations (tenant-scoped)
     let driverType: DriverType | null = null;
@@ -153,15 +183,18 @@ export async function createOrder(
       deliveryFee = zone ? Number(zone.fee) : 0;
     }
 
-    // 3. Calculate order lines, tax, and platform commission
+    // 3. Calculate order lines, tax, COGS, and platform commission
     const preparedItems = input.items.map((item) => {
       const product = productMap.get(item.productId)!;
       const unitPrice = Number(product.price);
+      const unitCost = cogsResult.itemCosts.get(product.id)?.unitCost ?? 0;
       return {
         productId: product.id,
         quantity: item.quantity,
         unitPrice: new Prisma.Decimal(unitPrice),
         totalPrice: new Prisma.Decimal(unitPrice * item.quantity),
+        unitCost: new Prisma.Decimal(unitCost),
+        totalCost: new Prisma.Decimal(Math.round(unitCost * item.quantity * 100) / 100),
         priceNum: unitPrice,
       };
     });
@@ -228,6 +261,7 @@ export async function createOrder(
         deliveryFee: new Prisma.Decimal(netDeliveryFee),
         taxAmount: new Prisma.Decimal(taxAmount),
         platformCommission: new Prisma.Decimal(platformCommission),
+        totalCogs: new Prisma.Decimal(cogsResult.orderTotalCogs),
         discountStatus,
         discountReason: requestedDiscount > 0 ? input.discountReason?.trim() || null : null,
         discountRequestedBy,
@@ -240,6 +274,8 @@ export async function createOrder(
             quantity: pi.quantity,
             unitPrice: pi.unitPrice,
             totalPrice: pi.totalPrice,
+            unitCost: pi.unitCost,
+            totalCost: pi.totalCost,
           })),
         },
       },
@@ -253,6 +289,41 @@ export async function createOrder(
       },
     });
 
+    // 6b. Deduct inventory stock atomically from BOM recipes
+    for (const [ingredientId, deduction] of cogsResult.ingredientDeductions.entries()) {
+      const updatedIng = await tx.ingredient.update({
+        where: { id: ingredientId },
+        data: {
+          currentStock: {
+            decrement: new Prisma.Decimal(deduction.quantity),
+          },
+        },
+        select: {
+          currentStock: true,
+          averageCost: true,
+        },
+      });
+      const balanceAfter = Number(updatedIng.currentStock);
+      if (balanceAfter <= 0) {
+        depletedIngredientIds.push(ingredientId);
+      }
+
+      await tx.stockMovement.create({
+        data: {
+          organizationId,
+          ingredientId,
+          type: "SALE_DEDUCTION",
+          quantityDelta: new Prisma.Decimal(-deduction.quantity),
+          balanceAfter: new Prisma.Decimal(balanceAfter),
+          unitCost: updatedIng.averageCost,
+          totalCost: new Prisma.Decimal(deduction.estimatedCost),
+          orderId: order.id,
+          notes: `Order ${order.orderNumber}`,
+          createdBy: actorUser.id,
+        },
+      });
+    }
+
     // 7. Atomic Audit Log
     await audit(tx, {
       organizationId,
@@ -265,6 +336,7 @@ export async function createOrder(
         total,
         taxAmount,
         platformCommission,
+        totalCogs: cogsResult.orderTotalCogs,
         status: order.status,
         discountStatus,
       },
@@ -272,6 +344,21 @@ export async function createOrder(
 
     return order;
   }, { timeout: 25000, maxWait: 15000 });
+
+      if (depletedIngredientIds.length > 0) {
+        try {
+          const { evaluateAndTriggerAuto86 } = await import("./inventory");
+          await evaluateAndTriggerAuto86(
+            actorUser.id,
+            organizationId,
+            Array.from(new Set(depletedIngredientIds))
+          );
+        } catch (err) {
+          console.error("[orders:create:auto86]", err);
+        }
+      }
+
+      return order;
     } catch (err: unknown) {
       const errorObj = err as {
         code?: string;

@@ -22,6 +22,7 @@ export interface ReportOrderInput {
   discountStatus?: string | null;
   taxAmount?: DecimalLike | null;
   platformCommission?: DecimalLike | null;
+  totalCogs?: DecimalLike | null;
   deliveryFee?: DecimalLike | null;
   createdAt: Date | string;
   brandName?: string | null;
@@ -47,8 +48,10 @@ export interface SalesSummary {
   totalDiscounts: number;
   totalTax: number;
   totalCommissions: number;
+  totalCogs: number;
   totalDeliveryFees: number;
   netRevenue: number;
+  grossProfit: number;
   totalExpenses: number;
   netProfit: number;
   aov: number;
@@ -236,6 +239,7 @@ export function calculateSalesSummary(
   let totalDiscounts = 0;
   let totalTax = 0;
   let totalCommissions = 0;
+  let totalCogs = 0;
   let totalDeliveryFees = 0;
   let netRevenue = 0;
   let cashTotal = 0;
@@ -258,6 +262,7 @@ export function calculateSalesSummary(
     totalDiscounts += effectiveDiscount(order);
     totalTax += Math.max(0, toNumber(order.taxAmount));
     totalCommissions += Math.max(0, toNumber(order.platformCommission));
+    totalCogs += Math.max(0, toNumber(order.totalCogs));
     totalDeliveryFees += Math.max(0, toNumber(order.deliveryFee));
     netRevenue += orderNetTotal(order);
 
@@ -282,6 +287,7 @@ export function calculateSalesSummary(
   const activeOrders = totalOrders - cancelledOrders;
   const roundedNetRevenue = roundCurrency(netRevenue);
   const roundedCommissions = roundCurrency(totalCommissions);
+  const roundedCogs = roundCurrency(totalCogs);
   const roundedExpenses = roundCurrency(totalExpenses);
 
   return {
@@ -293,10 +299,14 @@ export function calculateSalesSummary(
     totalDiscounts: roundCurrency(totalDiscounts),
     totalTax: roundCurrency(totalTax),
     totalCommissions: roundedCommissions,
+    totalCogs: roundedCogs,
     totalDeliveryFees: roundCurrency(totalDeliveryFees),
     netRevenue: roundedNetRevenue,
+    grossProfit: roundCurrency(roundedNetRevenue - roundedCogs),
     totalExpenses: roundedExpenses,
-    netProfit: roundCurrency(roundedNetRevenue - roundedCommissions - roundedExpenses),
+    netProfit: roundCurrency(
+      roundedNetRevenue - roundedCogs - roundedCommissions - roundedExpenses
+    ),
     aov: activeOrders > 0 ? roundCurrency(roundedNetRevenue / activeOrders) : 0,
     cashTotal: roundCurrency(cashTotal),
     visaTotal: roundCurrency(visaTotal),

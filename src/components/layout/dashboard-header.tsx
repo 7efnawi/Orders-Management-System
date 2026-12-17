@@ -26,6 +26,8 @@ import {
   ChefHat,
   MoreHorizontal,
   Webhook,
+  Package,
+  UserCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -222,6 +224,22 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
 
   // Overflow desktop navigation items (administrative & extra governance items in dropdown)
   const overflowDesktopNavItems = [
+    {
+      href: "/inventory",
+      label: tNav("inventory"),
+      icon: Package,
+      roles: ["OWNER", "MANAGER"] as Role[],
+      isActive: pathname === "/inventory" || pathname.startsWith("/inventory"),
+      group: "operations",
+    },
+    {
+      href: "/staff",
+      label: tNav("staff"),
+      icon: UserCheck,
+      roles: ["OWNER", "MANAGER"] as Role[],
+      isActive: pathname === "/staff" || pathname.startsWith("/staff"),
+      group: "admin",
+    },
     {
       href: "/audit",
       label: tNav("audit"),

@@ -85,6 +85,20 @@ enum WebhookStatus {
   FAILED
 }
 
+enum StockMovementType {
+  PURCHASE
+  SALE_DEDUCTION
+  WASTAGE
+  STOCKTAKE_ADJUSTMENT
+  RETURN_RESTOCK
+}
+
+enum StaffAdjustmentType {
+  BONUS
+  ADVANCE
+  DEDUCTION
+}
+
 // ─────────────────────── Tenant Root ───────────────────────
 
 model Organization {
@@ -114,6 +128,12 @@ model Organization {
   webhookConfigs  ChannelWebhookConfig[]
   productMappings ProductChannelMapping[]
   webhookLogs     WebhookLog[]
+  ingredients     Ingredient[]
+  recipeItems     RecipeItem[]
+  purchaseInvoices PurchaseInvoice[]
+  stockMovements  StockMovement[]
+  staffAttendances StaffAttendance[]
+  staffAdjustments StaffAdjustment[]
 }
 
 // ─────────────────────── Lookup Tables ───────────────────────
@@ -124,17 +144,25 @@ model User {
   email          String   @unique
   name           String
   role           Role     @default(CASHIER)
+  permissions    String[] @default([])
+  baseSalary     Decimal  @default(0) @db.Decimal(10, 2)
+  hourlyRate     Decimal  @default(0) @db.Decimal(10, 2)
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
 
-  organization        Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  createdExpenseTypes ExpenseType[] @relation("ExpenseTypeCreator")
-  cashShifts          Shift[]       @relation("ShiftCashier")
-  cashierOrders       Order[]       @relation("OrderCashier")
-  discountRequests    Order[]       @relation("DiscountRequester")
-  discountApprovals   Order[]       @relation("DiscountApprover")
+  organization        Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdExpenseTypes ExpenseType[]     @relation("ExpenseTypeCreator")
+  cashShifts          Shift[]           @relation("ShiftCashier")
+  cashierOrders       Order[]           @relation("OrderCashier")
+  discountRequests    Order[]           @relation("DiscountRequester")
+  discountApprovals   Order[]           @relation("DiscountApprover")
   auditLogs           AuditLog[]
-  expenses            Expense[]     @relation("ExpenseCreator")
+  expenses            Expense[]         @relation("ExpenseCreator")
+  purchaseInvoices    PurchaseInvoice[] @relation("PurchaseInvoiceCreator")
+  stockMovements      StockMovement[]   @relation("StockMovementCreator")
+  attendances         StaffAttendance[] @relation("StaffAttendances")
+  staffAdjustments    StaffAdjustment[] @relation("StaffAdjustments")
+  createdAdjustments  StaffAdjustment[] @relation("StaffAdjustmentCreator")
 
   @@index([organizationId])
 }
@@ -237,6 +265,7 @@ model Product {
   category        Category                @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   orderItems      OrderItem[]
   channelMappings ProductChannelMapping[]
+  recipeItems     RecipeItem[]
 
   @@index([organizationId])
   @@index([categoryId])
@@ -309,6 +338,7 @@ model Order {
   deliveryFee        Decimal @default(0) @db.Decimal(10, 2)
   taxAmount          Decimal @default(0) @db.Decimal(10, 2)
   platformCommission Decimal @default(0) @db.Decimal(10, 2)
+  totalCogs          Decimal @default(0) @db.Decimal(10, 2)
 
   discountStatus      DiscountStatus @default(NONE)
   discountReason      String?
@@ -329,8 +359,9 @@ model Order {
   requester    User?           @relation("DiscountRequester", fields: [discountRequestedBy], references: [id])
   approver     User?           @relation("DiscountApprover", fields: [discountApprovedBy], references: [id])
 
-  items       OrderItem[]
-  webhookLogs WebhookLog[]
+  items          OrderItem[]
+  webhookLogs    WebhookLog[]
+  stockMovements StockMovement[]
 
   @@unique([organizationId, orderNumber])
   @@unique([organizationId, platformId, externalId])
@@ -351,6 +382,8 @@ model OrderItem {
   quantity   Int
   unitPrice  Decimal @db.Decimal(10, 2) // snapshot من سعر المنيو لحظة الطلب
   totalPrice Decimal @db.Decimal(10, 2)
+  unitCost   Decimal @default(0) @db.Decimal(10, 2)
+  totalCost  Decimal @default(0) @db.Decimal(10, 2)
 
   order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id])
@@ -386,9 +419,10 @@ model Shift {
   openedAt       DateTime  @default(now())
   closedAt       DateTime?
 
-  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  cashier      User          @relation("ShiftCashier", fields: [cashierId], references: [id])
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  cashier      User             @relation("ShiftCashier", fields: [cashierId], references: [id])
   closing      DailyClosing?
+  attendances  StaffAttendance[]
 
   @@index([organizationId, cashierId])
   @@index([cashierId])
@@ -537,4 +571,149 @@ model WebhookLog {
   @@index([organizationId, direction, status])
   @@index([organizationId, platformId, externalOrderId])
   @@index([orderId])
+}
+
+// ─────────────────────── Inventory & Recipe BOM (Phase 3C) ───────────────────────
+
+model Ingredient {
+  id               String   @id @default(uuid())
+  organizationId   String
+  name             String
+  consumptionUnit  String   @default("g")
+  purchaseUnit     String   @default("kg")
+  conversionFactor Decimal  @default(1000) @db.Decimal(12, 4)
+  currentStock     Decimal  @default(0) @db.Decimal(14, 4)
+  reorderLevel     Decimal  @default(0) @db.Decimal(14, 4)
+  averageCost      Decimal  @default(0) @db.Decimal(14, 6)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  recipeItems    RecipeItem[]
+  purchaseItems  PurchaseInvoiceItem[]
+  stockMovements StockMovement[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model RecipeItem {
+  id             String   @id @default(uuid())
+  organizationId String
+  productId      String
+  ingredientId   String
+  quantity       Decimal  @db.Decimal(14, 4)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  product      Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient   @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, productId, ingredientId])
+  @@index([organizationId, productId])
+  @@index([ingredientId])
+}
+
+model PurchaseInvoice {
+  id             String   @id @default(uuid())
+  organizationId String
+  invoiceNumber  String?
+  supplierName   String
+  totalCost      Decimal  @db.Decimal(12, 2)
+  notes          String?
+  purchasedAt    DateTime @default(now())
+  createdBy      String
+  createdAt      DateTime @default(now())
+
+  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User                  @relation("PurchaseInvoiceCreator", fields: [createdBy], references: [id])
+  items          PurchaseInvoiceItem[]
+  stockMovements StockMovement[]
+
+  @@index([organizationId, purchasedAt])
+  @@index([createdBy])
+}
+
+model PurchaseInvoiceItem {
+  id               String  @id @default(uuid())
+  invoiceId        String
+  ingredientId     String
+  purchaseQuantity Decimal @db.Decimal(14, 4)
+  consumptionQty   Decimal @db.Decimal(14, 4)
+  unitCost         Decimal @db.Decimal(14, 4)
+  totalCost        Decimal @db.Decimal(12, 2)
+
+  invoice    PurchaseInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  ingredient Ingredient      @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId])
+  @@index([ingredientId])
+}
+
+model StockMovement {
+  id                String            @id @default(uuid())
+  organizationId    String
+  ingredientId      String
+  type              StockMovementType
+  quantityDelta     Decimal           @db.Decimal(14, 4)
+  balanceAfter      Decimal           @db.Decimal(14, 4)
+  unitCost          Decimal           @default(0) @db.Decimal(14, 6)
+  totalCost         Decimal           @default(0) @db.Decimal(12, 2)
+  orderId           String?
+  purchaseInvoiceId String?
+  notes             String?
+  createdBy         String
+  createdAt         DateTime          @default(now())
+
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ingredient      Ingredient       @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  order           Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  purchaseInvoice PurchaseInvoice? @relation(fields: [purchaseInvoiceId], references: [id], onDelete: SetNull)
+  user            User             @relation("StockMovementCreator", fields: [createdBy], references: [id])
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, ingredientId])
+  @@index([orderId])
+}
+
+// ─────────────────────── Staff Attendance & Payroll (Phase 3C) ───────────────────────
+
+model StaffAttendance {
+  id             String    @id @default(uuid())
+  organizationId String
+  userId         String
+  shiftId        String?
+  clockInAt      DateTime  @default(now())
+  clockOutAt     DateTime?
+  workedMinutes  Int       @default(0)
+  notes          String?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation("StaffAttendances", fields: [userId], references: [id], onDelete: Cascade)
+  shift        Shift?       @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, userId, clockInAt])
+  @@index([shiftId])
+}
+
+model StaffAdjustment {
+  id             String              @id @default(uuid())
+  organizationId String
+  userId         String
+  type           StaffAdjustmentType
+  amount         Decimal             @db.Decimal(10, 2)
+  reason         String
+  date           DateTime            @default(now()) @db.Date
+  createdBy      String
+  createdAt      DateTime            @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation("StaffAdjustments", fields: [userId], references: [id], onDelete: Cascade)
+  creator      User         @relation("StaffAdjustmentCreator", fields: [createdBy], references: [id])
+
+  @@index([organizationId, date])
+  @@index([organizationId, userId])
 }

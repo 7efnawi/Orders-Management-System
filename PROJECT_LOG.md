@@ -3,6 +3,30 @@
 > Architecture Decision Record مبسّط — يتحدث **في نفس اللحظة** مع أي تغيير (Directives §0).
 > الإدخال الجديد فوق، والأقدم تحت.
 
+## [2026-12-17] المرحلة 3C: المخزون والوصفات (BOM) والتكلفة اللحظية (COGS) وعمليات الموظفين والرواتب
+**النوع:** Inventory BOM, Real-Time COGS, Auto-86ing & Staff Ops (`Phase 3C`)
+**الخطط المرجعية:** `docs/plans/2026-12-01-commercial-saas-master-plan.md`، `docs/plans/2026-12-17-phase3c-inventory-bom-staff-plan.md`
+**الدافع والمشكلة:**
+- لمعرفة صافي ربح المطعم أو المطبخ السحابي الحقيقي في ظل تقلب أسعار الخامات، ومعرفة كلفة الوصفات بالجرام/القطعة تلقائياً مع كل طلب وإيقاف الأصناف المنتهية فوراً (Auto-86ing)، بالإضافة إلى تتبع حضور الموظفين، الصلاحيات المخصصة، والسلف/المكافآت والرواتب.
+**التعديلات المعمارية المنفذة:**
+1. **قاعدة البيانات والهجرة الحية على Supabase (`prisma/schema.prisma`, `prisma/migrations/20261217120000_phase3c_inventory_bom_staff/migration.sql`):**
+   - تطبيق كل من هجرة `20261217000000_phase3b_webhooks_gateway` و`20261217120000_phase3c_inventory_bom_staff` بنجاح على Supabase (`Orders System`).
+   - إضافة التعدادات `StockMovementType` و`StaffAdjustmentType` في السكيما و`src/types/enums.ts` بأمان للمتصفح.
+   - إضافة حقول الصلاحيات والرواتب على `User` (`permissions`, `baseSalary`, `hourlyRate`) وتكلفة البضاعة المباعة على `Order` (`totalCogs`) و`OrderItem` (`unitCost`, `totalCost`).
+   - إنشاء 7 جداول معزولة بـ `organizationId` ومحمية بـ RLS: `Ingredient`، `RecipeItem`، `PurchaseInvoice`، `PurchaseInvoiceItem`، `StockMovement`، `StaffAttendance`، و`StaffAdjustment`.
+2. **محرك الحسابات البحت وتصدير الإكسل الأصلي (`src/lib/inventory.ts`, `src/lib/payroll.ts`, `src/lib/reports.ts`, `src/lib/inventoryExcel.ts`, `src/lib/payrollExcel.ts`):**
+   - تحويل وحدات الشراء لوحدات الاستهلاك وإعادة حساب متوسط التكلفة المرجّح (`calculateWeightedAverageCost`) تلقائياً عند كل فاتورة مشتريات.
+   - حساب تكلفة الصنف (`calculateRecipeUnitCost`) وخصم المكونات المجمّعة للطلب (`calculateOrderCogsAndDeductions`).
+   - تحديث `calculateSalesSummary` في `src/lib/reports.ts` و`getReportsData` في `src/services/reports.ts` لإظهار `totalCogs` و`grossProfit` وخصم `totalCogs` من `netProfit`.
+   - بناء مصدّرات `.xlsx` أصلية عبر `exceljs` مع دعم RTL وتلوين الحالات لملفات المخزون والرواتب.
+3. **طبقة الخدمات والربط التلقائي (`src/services/inventory.ts`, `src/services/staff.ts`, `src/services/orders.ts`):**
+   - خصم رصيد الخامات ذرّياً داخل `createOrder` وحفظ `unitCost`/`totalCost`/`totalCogs` مع تسجيل `StockMovement` من نوع `SALE_DEDUCTION`.
+   - عند هبوط أي خامة إلى `<= 0` سواء بالبيع أو تسجيل الهدر، يتم استدعاء `evaluateAndTriggerAuto86` لتعطيل الأصناف المعتمدة عليها تلقائياً وإرسال إشعارات `ITEM_AVAILABILITY_CHANGED` عبر بوابة الويب هوك.
+   - خدمات الحضور والانصراف بالشيفت، الصلاحيات المخصصة (`STAFF_PERMISSIONS`)، والتسويات المالية (`BONUS`, `ADVANCE`, `DEDUCTION`).
+4. **واجهات الـ API والشاشات (`/inventory`, `/staff`, 12 نقطة API):**
+   - 6 مسارات API للمخزون والوصفات والمشتريات والهدر وتصدير `.xlsx`، و6 مسارات للموظفين والحضور والتسويات والرواتب.
+   - شاشات [inventory/page.tsx](file:///d:/programming/Projects/Orders%20Management%20System/src/app/%5Blocale%5D/(dashboard)/inventory/page.tsx) و[staff/page.tsx](file:///d:/programming/Projects/Orders%20Management%20System/src/app/%5Blocale%5D/(dashboard)/staff/page.tsx) مدمجة في شريط التنقل مع ترجمات متناظرة كاملة في `ar.json` و`en.json`، وحزمة اختبارات TDD في `tests/helpers/phase3c-inventory-staff.test.ts` (7 اختبارات ناجحة).
+
 ## [2026-12-17] المرحلة 3B: بوابة الويب هوك (Inbound + Outbound Webhooks Gateway) ومطابقة الأصناف (SKU Mapping)
 **النوع:** Commercial Integrations, Security & Automation (`Phase 3B`)
 **الخطط المرجعية:** `docs/plans/2026-12-01-commercial-saas-master-plan.md`، `docs/plans/2026-12-17-phase3b-webhooks-gateway-plan.md`

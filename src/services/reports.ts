@@ -163,6 +163,7 @@ export async function getReportsData(
         deliveryFee: true,
         taxAmount: true,
         platformCommission: true,
+        totalCogs: true,
         createdAt: true,
         brand: { select: { name: true } },
         platform: { select: { name: true } },
@@ -214,6 +215,7 @@ export async function getReportsData(
         deliveryFee: true,
         taxAmount: true,
         platformCommission: true,
+        totalCogs: true,
         createdAt: true,
       },
     }),
@@ -244,6 +246,7 @@ export async function getReportsData(
     deliveryFee: o.deliveryFee,
     taxAmount: o.taxAmount,
     platformCommission: o.platformCommission,
+    totalCogs: o.totalCogs,
     createdAt: o.createdAt,
     brandName: o.brand.name,
     platformName: o.platform.name,
@@ -268,6 +271,7 @@ export async function getReportsData(
     deliveryFee: o.deliveryFee,
     taxAmount: o.taxAmount,
     platformCommission: o.platformCommission,
+    totalCogs: o.totalCogs,
     createdAt: o.createdAt,
   }));
 
@@ -342,6 +346,7 @@ export async function getPeakHoursData(
       deliveryFee: true,
       taxAmount: true,
       platformCommission: true,
+      totalCogs: true,
       createdAt: true,
     },
     orderBy: { createdAt: "asc" },
@@ -357,6 +362,7 @@ export async function getPeakHoursData(
     deliveryFee: o.deliveryFee,
     taxAmount: o.taxAmount,
     platformCommission: o.platformCommission,
+    totalCogs: o.totalCogs,
     createdAt: o.createdAt,
   }));
 

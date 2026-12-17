@@ -11,6 +11,7 @@ export interface SessionUser {
   email: string;
   name: string;
   role: Role;
+  permissions?: string[];
   organizationId: string;
   organizationName?: string;
 }
@@ -62,6 +63,7 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
       email: true,
       name: true,
       role: true,
+      permissions: true,
       isActive: true,
       organizationId: true,
       organization: {
@@ -80,6 +82,7 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
     email: local.email,
     name: local.name,
     role: local.role,
+    permissions: local.permissions ?? [],
     organizationId: local.organizationId,
     organizationName: local.organization.name,
   };

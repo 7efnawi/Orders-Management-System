@@ -92,3 +92,19 @@ export const WebhookStatus = {
   FAILED: "FAILED",
 } as const;
 export type WebhookStatus = (typeof WebhookStatus)[keyof typeof WebhookStatus];
+
+export const StockMovementType = {
+  PURCHASE: "PURCHASE",
+  SALE_DEDUCTION: "SALE_DEDUCTION",
+  WASTAGE: "WASTAGE",
+  STOCKTAKE_ADJUSTMENT: "STOCKTAKE_ADJUSTMENT",
+  RETURN_RESTOCK: "RETURN_RESTOCK",
+} as const;
+export type StockMovementType = (typeof StockMovementType)[keyof typeof StockMovementType];
+
+export const StaffAdjustmentType = {
+  BONUS: "BONUS",
+  ADVANCE: "ADVANCE",
+  DEDUCTION: "DEDUCTION",
+} as const;
+export type StaffAdjustmentType = (typeof StaffAdjustmentType)[keyof typeof StaffAdjustmentType];

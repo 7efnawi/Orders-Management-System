@@ -73,6 +73,8 @@
     "expenses": "Expenses",
     "closing": "Daily Closing",
     "reports": "Reports",
+    "inventory": "Inventory & BOM",
+    "staff": "Staff & Payroll",
     "audit": "Audit Log",
     "users": "Users",
     "webhooks": "Webhooks",
@@ -1499,5 +1501,226 @@
       "attempts": "Attempts: {count}"
     },
     "error": "Unexpected error — please try again"
+  },
+  "inventory": {
+    "title": "Inventory, Recipe BOM & Real-Time COGS",
+    "subtitle": "Track raw ingredients, purchase invoices, weighted-average unit cost, auto-deduction, and Auto-86ing",
+    "exportExcel": "Export Inventory (.xlsx)",
+    "exporting": "Exporting…",
+    "tabs": {
+      "ingredients": "Ingredients & Stock",
+      "recipes": "Menu Recipes (BOM)",
+      "purchases": "Purchase Invoices",
+      "movements": "Movements & Wastage"
+    },
+    "kpi": {
+      "totalIngredients": "Active Ingredients",
+      "totalValuation": "Inventory Valuation",
+      "lowStock": "Low Stock Alerts",
+      "outOfStock": "Out of Stock (86)"
+    },
+    "ingredients": {
+      "addTitle": "Add Raw Ingredient",
+      "name": "Ingredient Name",
+      "namePlaceholder": "e.g. Ground Beef Mix",
+      "consumptionUnit": "Consumption Unit",
+      "purchaseUnit": "Purchase Unit",
+      "conversionFactor": "Conv. Factor",
+      "openingStock": "Opening Stock",
+      "reorderLevel": "Reorder Level",
+      "initialCost": "Initial Unit Cost",
+      "addBtn": "Add Ingredient",
+      "saving": "Saving…",
+      "added": "Ingredient created successfully",
+      "updated": "Ingredient updated successfully",
+      "searchPlaceholder": "Search ingredients…",
+      "empty": "No raw ingredients added yet",
+      "cols": {
+        "name": "Ingredient",
+        "stock": "Current Stock",
+        "uom": "Conversion",
+        "reorder": "Reorder Level",
+        "avgCost": "Avg Unit Cost",
+        "value": "Stock Value",
+        "status": "Status",
+        "actions": "Action"
+      },
+      "statuses": {
+        "OK": "In Stock",
+        "LOW": "Low Stock",
+        "OUT": "Out (86)"
+      },
+      "editReorder": "Edit Threshold"
+    },
+    "recipes": {
+      "title": "Menu Item Recipes (BOM) & COGS Margin",
+      "desc": "Map raw ingredients in consumption units per dish for automatic deduction and live COGS calculation",
+      "searchPlaceholder": "Search menu items…",
+      "editRecipe": "Edit Recipe",
+      "saveRecipe": "Save Recipe",
+      "saved": "Recipe BOM saved and COGS recalculated",
+      "addLine": "Add Ingredient Line",
+      "ingredient": "Ingredient",
+      "quantity": "Quantity ({unit})",
+      "remove": "Remove",
+      "empty": "No menu products found",
+      "noIngredients": "No ingredients mapped yet",
+      "cols": {
+        "product": "Product",
+        "brand": "Brand",
+        "sellingPrice": "Price",
+        "recipeCost": "Recipe COGS",
+        "margin": "Profit / Margin",
+        "actions": "Action"
+      }
+    },
+    "purchases": {
+      "title": "Record Supplier Purchase Invoice",
+      "desc": "Purchase units automatically convert to consumption units and update moving weighted-average cost",
+      "supplierName": "Supplier Name",
+      "supplierPlaceholder": "e.g. Nile Food Supply",
+      "invoiceNumber": "Invoice # (Optional)",
+      "notes": "Notes",
+      "ingredient": "Ingredient",
+      "purchaseQty": "Qty ({unit})",
+      "lineTotalCost": "Line Total Cost",
+      "addLine": "Add Line",
+      "submit": "Record Invoice & Restock",
+      "saved": "Purchase invoice recorded and weighted-average cost updated",
+      "historyTitle": "Recent Purchase Invoices",
+      "empty": "No purchase invoices recorded yet",
+      "cols": {
+        "date": "Date",
+        "supplier": "Supplier",
+        "invoiceNo": "Invoice #",
+        "itemsCount": "Lines",
+        "totalCost": "Total Cost",
+        "createdBy": "Recorded By"
+      }
+    },
+    "movements": {
+      "title": "Record Wastage or Stocktake Adjustment",
+      "desc": "Log spoilage, expired stock, or physical count adjustments with a mandatory audit note",
+      "ingredient": "Ingredient",
+      "type": "Movement Type",
+      "direction": "Direction",
+      "directionIn": "Add (+)",
+      "directionOut": "Deduct (-)",
+      "quantity": "Quantity (Consumption Unit)",
+      "notes": "Reason / Notes",
+      "notesPlaceholder": "e.g. End-of-day spoilage or physical audit",
+      "submit": "Record Movement",
+      "saved": "Stock movement recorded successfully",
+      "empty": "No stock movements recorded yet",
+      "types": {
+        "PURCHASE": "Purchase",
+        "SALE_DEDUCTION": "Order Sale",
+        "WASTAGE": "Wastage",
+        "STOCKTAKE_ADJUSTMENT": "Stocktake",
+        "RETURN_RESTOCK": "Return Restock"
+      },
+      "cols": {
+        "time": "Timestamp",
+        "ingredient": "Ingredient",
+        "type": "Type",
+        "delta": "Delta",
+        "balance": "Balance After",
+        "notes": "Notes / Order",
+        "actor": "Actor"
+      }
+    },
+    "error": "Unexpected error"
+  },
+  "staff": {
+    "title": "Staff Operations, Attendance & Payroll",
+    "subtitle": "Manage shift clock-in/out, granular capability permissions, salary adjustments, and monthly payroll",
+    "exportExcel": "Export Payroll (.xlsx)",
+    "exporting": "Exporting…",
+    "monthLabel": "Payroll Month",
+    "tabs": {
+      "payroll": "Payroll & Permissions",
+      "attendance": "Clock-In / Clock-Out",
+      "adjustments": "Bonuses, Advances & Deductions"
+    },
+    "kpi": {
+      "totalStaff": "Active Staff",
+      "clockedInNow": "Clocked In Now",
+      "totalMonthlyHours": "Monthly Worked Hours",
+      "totalNetPayroll": "Total Net Payroll"
+    },
+    "payroll": {
+      "cols": {
+        "name": "Staff Member",
+        "role": "Role",
+        "shifts": "Shifts / Hours",
+        "orders": "Orders",
+        "base": "Base / Hourly",
+        "adjustments": "Adjustments",
+        "netPay": "Net Pay",
+        "status": "Status",
+        "actions": "Action"
+      },
+      "clockedIn": "On Shift",
+      "offShift": "Off Shift",
+      "clockIn": "Clock In",
+      "clockOut": "Clock Out",
+      "editTitle": "Edit Compensation & Permissions",
+      "baseSalary": "Monthly Base Salary",
+      "hourlyRate": "Hourly Rate",
+      "permissionsLabel": "Custom Capabilities",
+      "saveBtn": "Save Changes",
+      "saved": "Staff compensation and permissions updated",
+      "permissions": {
+        "MANAGE_INVENTORY": "Manage Inventory & Recipes",
+        "MANAGE_STAFF": "Manage Staff & Payroll",
+        "MANAGE_WEBHOOKS": "Manage Webhooks Gateway",
+        "VIEW_REPORTS": "View Financial Reports",
+        "APPROVE_DISCOUNTS": "Approve Order Discounts",
+        "MANAGE_MENU": "Edit Menu & Pricing"
+      }
+    },
+    "attendance": {
+      "clockInBtn": "Clock In Staff Member",
+      "selectEmployee": "Select Employee",
+      "notes": "Shift Notes (Optional)",
+      "clockedInSuccess": "Staff member clocked in",
+      "clockedOutSuccess": "Staff member clocked out",
+      "empty": "No attendance logs found",
+      "activeNow": "Active",
+      "cols": {
+        "employee": "Employee",
+        "clockIn": "Clock In",
+        "clockOut": "Clock Out",
+        "duration": "Minutes",
+        "notes": "Notes",
+        "actions": "Action"
+      }
+    },
+    "adjustments": {
+      "addTitle": "Record Bonus, Advance, or Deduction",
+      "employee": "Employee",
+      "type": "Adjustment Type",
+      "amount": "Amount",
+      "date": "Date",
+      "reason": "Reason",
+      "reasonPlaceholder": "e.g. Monthly performance bonus or cash advance",
+      "submit": "Record Adjustment",
+      "saved": "Payroll adjustment recorded",
+      "empty": "No payroll adjustments recorded for this month",
+      "types": {
+        "BONUS": "Bonus (+)",
+        "ADVANCE": "Advance (-)",
+        "DEDUCTION": "Deduction (-)"
+      },
+      "cols": {
+        "date": "Date",
+        "employee": "Employee",
+        "type": "Type",
+        "amount": "Amount",
+        "reason": "Reason",
+        "createdBy": "Recorded By"
+      }
+    },
+    "error": "Unexpected error"
   }
 }
