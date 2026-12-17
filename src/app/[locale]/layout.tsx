@@ -23,7 +23,8 @@ export function generateStaticParams() {
 
 export const metadata: Metadata = {
   title: "نظام إدارة الطلبات | Order Control System",
-  description: "نظام إدارة طلبات مطاعم السوشي — Order management for a multi-brand sushi dark kitchen",
+  description:
+    "نظام متكامل لإدارة الطلبات والمطابخ السحابية والمخزون والويب هوك — Multi-brand restaurant & cloud kitchen operations cockpit",
 };
 
 export default async function LocaleLayout({

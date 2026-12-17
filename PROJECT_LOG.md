@@ -3,6 +3,23 @@
 > Architecture Decision Record مبسّط — يتحدث **في نفس اللحظة** مع أي تغيير (Directives §0).
 > الإدخال الجديد فوق، والأقدم تحت.
 
+## [2026-12-17] المرحلة 3D: صفحة الإطلاق التجارية، حاسبة الهوامش التفاعلية، بذر العرض المتعدد، وحزمة المبيعات GTM
+**النوع:** Commercial Launch, Landing UI, Demo Automation & GTM (`Phase 3D`)
+**الخطط المرجعية:** `docs/plans/2026-12-01-commercial-saas-master-plan.md`، `docs/plans/2026-12-17-phase3d-commercial-launch-gtm-plan.md`
+**الدافع والمشكلة:**
+- بعد اكتمال عزل المستأجرين (3A)، وبوابة الويب هوك (3B)، والمخزون والوصفات BOM والموظفين (3C)، احتاج النظام واجهة عرض عامة جاهزة لتحويل العملاء المحتملين في مصر والخليج، وحاسبة عائد تفاعلية، وبيئة ديمو محايدة غير مقصورة على السوشي، وملفات بيع وتواصل جاهزة.
+**التعديلات المعمارية المنفذة:**
+1. **محرك التسعير وحاسبة وفورات المطابخ (`src/lib/commercial.ts`):**
+   - فصل كامل لمنطق الحسابات عن الواجهة (`MARKET_CONFIGS`، `PRICING_TIERS` للأسواق `EG`/`SA`/`AE`، ودالة `calculateKitchenMarginImpact` لحساب عمولات المنصات، وتكلفة الخامات، ونزيف الهدر، والوفورات الشهرية/السنوية المتوقعة).
+2. **صفحة الهبوط التجارية العامة وإزالة التخصيص المرجعي (`src/app/[locale]/landing/page.tsx`, `src/components/landing/*`, `src/app/[locale]/layout.tsx`, `src/app/[locale]/login/page.tsx`):**
+   - إنشاء مسار عام ثنائي اللغة (`/ar/landing` و`/en/landing`) دون اشتراط تسجيل دخول مع الإبقاء على `/` كلوحة تحكم محمية.
+   - تصميم Kitchen Dispatch Telemetry يتضمن بطاقة قياس حية متعددة البراندات، الركائز التشغيلية الأربع، حاسبة أرباح تفاعلية، وباقات Founding Pilot مع الإشارة للتكامل الضريبي في السعودية (ZATCA Phase 2 Back-Office Cockpit).
+   - تحديث metadata في `src/app/[locale]/layout.tsx` لإزالة الإشارة الحصرية لمطاعم السوشي وإضافة رابط الصفحة التعريفية في شاشة الدخول، مع ترجمة متناظرة كاملة في `ar.json` و`en.json`.
+3. **بذر العرض التجاري الكامل وحزمة المبيعات (`prisma/seed-demo.ts`, `package.json`, `docs/gtm/*`):**
+   - إنشاء `prisma/seed-demo.ts` والأمر `npm run seed:demo` لتعبئة بيئة ديمو شاملة (`burger-cafe` بالجنيه المصري أو `cloud-kitchen` بالريال السعودي) تشمل البراندات، المنيو، قنوات الويب هوك ومفاتيحها وأكواد SKU، الخامات ووصفات BOM، الطلبات الحية والمكتملة، وسجل حضور ومكافآت الموظفين.
+   - إعداد حزمة المبيعات والتواصل في `docs/gtm/`: نص العرض 90 ثانية (`2026-12-17-demo-script-90s.md`)، هيكل الباقات وعرض Pilot لأول 3 عملاء (`2026-12-17-pricing-and-pilot-offer.md`)، وقوالب رسائل LinkedIn/WhatsApp والشراكة مع وكالات الأتمتة (`2026-12-17-b2b-outreach-kit.md`).
+   - إضافة حزمة اختبارات TDD في `tests/helpers/phase3d-commercial.test.ts` (4 اختبارات ناجحة).
+
 ## [2026-12-17] المرحلة 3C: المخزون والوصفات (BOM) والتكلفة اللحظية (COGS) وعمليات الموظفين والرواتب
 **النوع:** Inventory BOM, Real-Time COGS, Auto-86ing & Staff Ops (`Phase 3C`)
 **الخطط المرجعية:** `docs/plans/2026-12-01-commercial-saas-master-plan.md`، `docs/plans/2026-12-17-phase3c-inventory-bom-staff-plan.md`

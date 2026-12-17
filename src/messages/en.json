@@ -20,6 +20,7 @@
     "logout": "Log out",
     "signingOut": "Logging out…",
     "welcome": "Welcome, {name} 👋",
+    "exploreLanding": "Explore Platform & Pricing →",
     "errors": {
       "INVALID_CREDENTIALS": "Wrong email or password",
       "NOT_AUTHORIZED": "This account is not authorized to sign in",
@@ -1722,5 +1723,112 @@
       }
     },
     "error": "Unexpected error"
+  },
+  "landing": {
+    "brandName": "Order Control",
+    "brandSub": "Restaurant & Cloud Kitchen Cockpit",
+    "nav": {
+      "features": "Capabilities",
+      "calculator": "ROI Calculator",
+      "pricing": "Pricing & Pilot",
+      "signIn": "Sign In"
+    },
+    "hero": {
+      "eyebrow": "Egypt • Saudi Arabia • UAE — Runs in any browser with zero proprietary hardware",
+      "title": "Know the real net profit of every order & virtual brand in real time.",
+      "subtitle": "Unify delivery channels via HMAC-secured Webhooks, deduct Recipe BOM automatically as ingredient prices fluctuate, Auto-86 out-of-stock items, and close shifts with native .xlsx accounting.",
+      "primaryCta": "Claim Founding Pilot Spot",
+      "secondaryCta": "Calculate Margin Recovery",
+      "loginCta": "Open Operations Console"
+    },
+    "telemetry": {
+      "title": "Live Multi-Brand Operations Telemetry",
+      "statusLive": "Webhooks + Inventory Active",
+      "brandLabel": "Active Virtual Brand",
+      "channelLabel": "Channel & Commission",
+      "cogsLabel": "Live Recipe COGS",
+      "netMarginLabel": "Net Order Contribution",
+      "auto86Badge": "Auto-86 Active: Item disabled across channels on zero stock",
+      "webhookBadge": "HMAC-SHA256 + Atomic Idempotency On",
+      "sampleOrderNo": "ORD-20261217-0148",
+      "sampleBrand": "Smash Craft Burgers",
+      "sampleChannel": "Talabat (20%)"
+    },
+    "pillars": {
+      "heading": "Built for the actual profit leaks in delivery kitchens",
+      "subheading": "Instead of bloated legacy POS hardware, we solve real-time recipe costing, aggregator commissions, and kitchen coordination.",
+      "items": {
+        "webhooks": {
+          "title": "Inbound/Outbound Webhooks + Auto-86",
+          "desc": "Ingest Deliverect, Grubtech, or n8n orders with HMAC verification, atomic idempotency, and automatic channel out-of-stock sync."
+        },
+        "bom": {
+          "title": "Recipe BOM & Weighted-Avg COGS",
+          "desc": "Deduct grams/ml automatically per order and recalculate dish COGS instantly whenever supplier purchase prices shift."
+        },
+        "kds": {
+          "title": "Touch KDS with Zero Financial Leaks",
+          "desc": "56px wet-hand touch targets, Web Audio order chimes, and strict privacy hiding prices and phone numbers from kitchen prep."
+        },
+        "staff": {
+          "title": "Shifts, Payroll & Native .xlsx Exports",
+          "desc": "Clock-in/out logs, granular permissions, bonuses/advances, cash drawer reconciliation, and accountant-ready RTL Excel workbooks."
+        }
+      }
+    },
+    "calculator": {
+      "heading": "How much margin is your kitchen losing to waste and blind pricing?",
+      "subheading": "Plug in your monthly delivery numbers to estimate recoverable profit from real-time BOM control and Auto-86ing.",
+      "regionLabel": "Market & Currency",
+      "ordersLabel": "Monthly Orders",
+      "aovLabel": "Average Order Value",
+      "commissionLabel": "Avg Platform Commission (%)",
+      "foodCostLabel": "Ingredient COGS (%)",
+      "wastageLabel": "Estimated Wastage / Shrinkage (%)",
+      "grossRevenue": "Monthly Gross Sales",
+      "commissionsPaid": "Aggregator Commissions",
+      "wastageLeakage": "Current Monthly Wastage",
+      "currentNet": "Current Net Contribution",
+      "monthlyRecovery": "Estimated Monthly Savings",
+      "annualGain": "Projected Annual Net Profit Gain",
+      "assumptionNote": "* Conservative model projecting 60% wastage reduction via BOM tracking + 2% margin optimization."
+    },
+    "pricing": {
+      "heading": "Transparent SaaS plans with zero hardware lock-in",
+      "subheading": "Founding Pilot Offer (First 3 Operators): Done-with-you menu, recipe BOM & webhook onboarding included.",
+      "pilotBadge": "Founding Pilot (3 Spots)",
+      "popularBadge": "Best for Cloud Kitchens",
+      "perMonth": "/ mo",
+      "regularPrice": "Standard:",
+      "brandsPrefix": "Up to",
+      "brandsSuffix": "brands",
+      "tiers": {
+        "starter": {
+          "name": "Single Kitchen Starter",
+          "desc": "For delivery restaurants or cafes needing POS, KDS, and raw inventory control.",
+          "cta": "Apply for Pilot"
+        },
+        "growth": {
+          "name": "Cloud Kitchen Growth",
+          "desc": "For multi-brand dark kitchens sharing raw ingredients across virtual brands.",
+          "cta": "Claim Pilot Tier"
+        },
+        "enterprise": {
+          "name": "Enterprise & Agencies",
+          "desc": "Multi-branch operations and n8n/Deliverect automation partners with custom SLA.",
+          "cta": "Contact Sales"
+        }
+      },
+      "zatcaNote": "In KSA: Deploys seamlessly as your Back-Office & Multi-Brand Cockpit via Webhooks alongside ZATCA Phase 2 certified fiscal printers."
+    },
+    "finalCta": {
+      "title": "Ready to run your kitchen on real margins today?",
+      "subtitle": "Launch the live operations console or lock in one of 3 Founding Pilot onboarding spots.",
+      "loginBtn": "Open Live Console",
+      "copySummaryBtn": "Copy Pilot Offer Summary"
+    },
+    "footer": {
+      "copyright": "Order Control System — Restaurant & Cloud Kitchen Operations Platform (Egypt & GCC)"
+    }
   }
 }

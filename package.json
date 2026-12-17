@@ -21,7 +21,8 @@
     "test:all": "tsx tests/run-all-pillars.ts",
     "verify:phase4": "tsx scripts/verify-phase4.ts",
     "verify:phase7": "tsx scripts/verify-phase7.ts",
-    "verify:phase11": "tsx scripts/verify-phase11.ts"
+    "verify:phase11": "tsx scripts/verify-phase11.ts",
+    "seed:demo": "tsx prisma/seed-demo.ts"
   },
   "allowScripts": {
     "@parcel/watcher": true,
