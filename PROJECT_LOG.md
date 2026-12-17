@@ -3,6 +3,26 @@
 > Architecture Decision Record مبسّط — يتحدث **في نفس اللحظة** مع أي تغيير (Directives §0).
 > الإدخال الجديد فوق، والأقدم تحت.
 
+## [2026-12-17] المرحلة 3B: بوابة الويب هوك (Inbound + Outbound Webhooks Gateway) ومطابقة الأصناف (SKU Mapping)
+**النوع:** Commercial Integrations, Security & Automation (`Phase 3B`)
+**الخطط المرجعية:** `docs/plans/2026-12-01-commercial-saas-master-plan.md`، `docs/plans/2026-12-17-phase3b-webhooks-gateway-plan.md`
+**الدافع والمشكلة:**
+- لربط النظام تجارياً بوسطاء التوصيل (Deliverect / Grubtech) وأدوات الأتمتة (n8n / Make) دون تطوير تكاملات خاصة بكل تطبيق توصيل على حدة، احتاج النظام بوابة Webhook ثنائية الاتجاه محمية، تمنع تكرار الطلبات، وتدعم مطابقة أكواد الأصناف وإعادة معالجة الأحداث الفاشلة.
+**التعديلات المعمارية المنفذة:**
+1. **مخطط قاعدة البيانات والـ RLS (`prisma/schema.prisma`, `prisma/migrations/20261217000000_phase3b_webhooks_gateway/migration.sql`, `src/types/enums.ts`):**
+   - إضافة التعدادات `WebhookDirection` (`INBOUND` | `OUTBOUND`) و`WebhookStatus` (`RECEIVED` | `PROCESSED` | `DUPLICATE` | `FAILED`) مع عكسها بأمان للمتصفح في `src/types/enums.ts`.
+   - إنشاء الجداول المعزولة لكل منشأة (`organizationId`): `ChannelWebhookConfig` (مفاتيح API مجزأة بـ SHA-256، سر توقيع HMAC-SHA256، رابط الإرسال الصادر، والأحداث المشترك بها)، `ProductChannelMapping` (ربط `(organizationId, platformId, externalSku)` بالمنتج الداخلي مع إيقاف ناعم `isActive`)، و`WebhookLog` (سجل تدقيق كامل بالحمولة والاستجابة وعدد المحاولات وربط الطلب)، مع تفعيل RLS وحجب `anon` و`authenticated`.
+2. **التشفير، التحويل، والأمان (`src/lib/webhooks/{crypto,mapper,outbound}.ts`):**
+   - التحقق الزمني الثابت (`crypto.timingSafeEqual`) لتوقيعات `HMAC-SHA256` مع تنقيح الترويسات الحساسة (`X-API-Key`, `Authorization`, `Cookie`) قبل الحفظ في السجل.
+   - محوّل حمولات موحّد يدعم الشكل القياسي (n8n/Make) ومترادفات Deliverect/Grubtech (`channelOrderDisplayId`, `plu`, `deliveryAddress`, `payment.type`) مع إنفاذ صارم لنموذج الدارك كيتشن (100% دليفري — رفض `PICKUP`/`TAKEAWAY`/`DINE_IN` برمز `UNSUPPORTED_ORDER_TYPE`).
+   - حماية `SSRF` للروابط الصادرة (`isSafeOutboundUrl`) وإلزام `HTTPS` في بيئة الإنتاج.
+3. **طبقة الخدمات، التماثل (Idempotency)، وخطافات الإرسال التلقائي (`src/services/webhooks.ts`, `src/services/orders.ts`, `src/services/menu.ts`):**
+   - بوابة الاستقبال `ingestInboundOrderWebhook`: مصادقة بالـ `X-API-Key` أو `org` + HMAC، منع التكرار عبر `(organizationId, platformId, externalId)` وحماية تطابق الحمولة (`422 IDEMPOTENCY_KEY_REUSED`)، تسجيل الأخطاء و`UNMAPPED_SKU` في `WebhookLog` مع دعم `replayWebhookLog` لإعادة التشغيل بضغطة زر.
+   - تضييق إعادة المحاولة في `createOrder` عند خطأ `P2002` ليقتصر على تصادم `orderNumber` فقط دون حجب تصادم `externalId`.
+   - إطلاق إشعارات `ORDER_STATUS_CHANGED` عند انتقال حالة الطلب وإشعارات Auto-86ing (`ITEM_AVAILABILITY_CHANGED`) عند تبديل نشاط الصنف مع محاولة إعادة تلقائية مرة واحدة عند أخطاء الشبكة أو `5xx`.
+4. **واجهات الـ API ولوحة الإدارة (`src/app/api/v1/webhooks/orders/[channelKey]/route.ts`, `src/app/api/webhooks/**`, `src/app/[locale]/(dashboard)/webhooks/page.tsx`, `src/components/webhooks/*`):**
+   - 9 نقاط نهاية (`POST` العام + 8 مسارات إدارة محمية لـ `OWNER`/`MANAGER`)، شاشة `/webhooks` تشمل إدارة المفاتيح وتوليدها/تجديدها، جدول ربط الـ SKU، وفاحص الحمولات وإعادة التشغيل، مع ترجمات متناظرة في `ar.json` و`en.json` وحزمة اختبارات TDD في `tests/helpers/phase3b-webhooks.test.ts` (12 اختباراً ناجحاً).
+
 ## [2026-12-01] المرحلة 3A: عزل تعدد المستأجرين (Multi-Tenancy)، إزالة الهوية المخصصة (De-branding)، ومحرك الضريبة والعمولات
 **النوع:** SaaS Architecture, Database Schema Migration & Commercialization (`Phase 3A`)
 **الخطط المرجعية:** `docs/plans/2026-12-01-commercial-saas-master-plan.md`، `docs/plans/2026-12-01-phase3a-debranding-multitenant-plan.md`

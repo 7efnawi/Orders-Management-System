@@ -78,3 +78,17 @@ export const AuditAction = {
   DISCOUNT_REJECT: "DISCOUNT_REJECT",
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
+
+export const WebhookDirection = {
+  INBOUND: "INBOUND",
+  OUTBOUND: "OUTBOUND",
+} as const;
+export type WebhookDirection = (typeof WebhookDirection)[keyof typeof WebhookDirection];
+
+export const WebhookStatus = {
+  RECEIVED: "RECEIVED",
+  PROCESSED: "PROCESSED",
+  DUPLICATE: "DUPLICATE",
+  FAILED: "FAILED",
+} as const;
+export type WebhookStatus = (typeof WebhookStatus)[keyof typeof WebhookStatus];

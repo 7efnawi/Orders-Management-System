@@ -20,8 +20,8 @@ Before adding new capabilities, note what is already implemented and verified in
 
 | Phase | Name | Target Week | Core Deliverable | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **Phase 3A** | **De-branding & Multi-Tenant Foundation** | Week 1 | Tenant isolation (`Organization`), dynamic brand/channel tokens & commissions, dynamic tax/currency engine, non-sushi generic seed | Planned |
-| **Phase 3B** | **Webhooks Gateway (Inbound + Outbound)** | Week 2 | HMAC-SHA256 & API Key auth, idempotent `POST /api/v1/webhooks/orders/:channelKey`, SKU mapper, Webhook Logs & Replay UI, Outbound status & Auto-86ing hooks | Planned |
+| **Phase 3A** | **De-branding & Multi-Tenant Foundation** | Week 1 | Tenant isolation (`Organization`), dynamic brand/channel tokens & commissions, dynamic tax/currency engine, non-sushi generic seed | Completed |
+| **Phase 3B** | **Webhooks Gateway (Inbound + Outbound)** | Week 2 | HMAC-SHA256 & API Key auth, idempotent `POST /api/v1/webhooks/orders/:channelKey`, SKU mapper, Webhook Logs & Replay UI, Outbound status & Auto-86ing hooks | Completed |
 | **Phase 3C** | **Inventory, Recipe BOM & Staff Ops** | Week 3 | Raw ingredients & UOM conversion, Recipe BOM auto-deduction & real-time COGS, Purchase invoices (weighted-avg cost), Stocktake/Wastage, Staff clock-in/out, custom permissions & payroll adjustments | Planned |
 | **Phase 3D** | **Commercial Launch & GTM Assets** | Week 4 | Multi-industry Live Demo seed (Burger/Cafe + Cloud Kitchen), Landing Page, 90-second demo script, Egypt/GCC B2B outreach kit | Planned |
 

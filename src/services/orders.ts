@@ -273,11 +273,23 @@ export async function createOrder(
     return order;
   }, { timeout: 25000, maxWait: 15000 });
     } catch (err: unknown) {
-      const errorObj = err as { code?: string; message?: string };
-      if (
-        attempt < maxAttempts &&
-        (errorObj?.code === "P2002" || errorObj?.message?.includes("orderNumber_key"))
-      ) {
+      const errorObj = err as {
+        code?: string;
+        message?: string;
+        meta?: { target?: string[] | string };
+      };
+      const targetStr = Array.isArray(errorObj?.meta?.target)
+        ? errorObj.meta.target.join(",")
+        : String(errorObj?.meta?.target ?? "");
+      const isExternalIdCollision =
+        targetStr.includes("externalId") ||
+        Boolean(errorObj?.message?.includes("externalId"));
+      const isOrderNumberCollision =
+        !isExternalIdCollision &&
+        (errorObj?.code === "P2002" ||
+          Boolean(errorObj?.message?.includes("orderNumber_key")));
+
+      if (attempt < maxAttempts && isOrderNumberCollision) {
         await new Promise((resolve) => setTimeout(resolve, Math.random() * 50 + 20));
         continue;
       }
@@ -298,7 +310,7 @@ export async function transitionOrderStatus(
   toStatus: OrderStatus,
   cancelReason?: CancelReason | null
 ) {
-  return prisma.$transaction(async (tx) => {
+  const { updated, previousStatus } = await prisma.$transaction(async (tx) => {
     const current = await tx.order.findUnique({ where: { id: orderId } });
     if (!current) throw new Error("NOT_FOUND: Order not found");
     assertTenantScope(current.organizationId, organizationId);
@@ -312,7 +324,7 @@ export async function transitionOrderStatus(
       ...(timestampField ? { [timestampField]: new Date() } : {}),
     };
 
-    const updated = await tx.order.update({
+    const next = await tx.order.update({
       where: { id: orderId },
       data: dataToUpdate,
       include: {
@@ -333,8 +345,32 @@ export async function transitionOrderStatus(
       newValue: { status: toStatus, ...(cancelReason ? { cancelReason } : {}) },
     });
 
-    return updated;
+    return { updated: next, previousStatus: current.status as OrderStatus };
   });
+
+  try {
+    const { dispatchOrderStatusWebhook } = await import("./webhooks");
+    await dispatchOrderStatusWebhook({
+      organizationId,
+      order: {
+        id: updated.id,
+        orderNumber: updated.orderNumber,
+        externalId: updated.externalId,
+        platformId: updated.platformId,
+        previousStatus: previousStatus as unknown as import("@/types/enums").OrderStatus,
+        status: updated.status as unknown as import("@/types/enums").OrderStatus,
+        subtotal: updated.subtotal,
+        discount: updated.discount,
+        taxAmount: updated.taxAmount,
+        deliveryFee: updated.deliveryFee,
+        cancelReason: updated.cancelReason,
+      },
+    });
+  } catch (err) {
+    console.error("[orders:transition:webhook]", err);
+  }
+
+  return updated;
 }
 
 /**

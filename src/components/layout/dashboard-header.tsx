@@ -25,6 +25,7 @@ import {
   Settings as SettingsIcon,
   ChefHat,
   MoreHorizontal,
+  Webhook,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -235,6 +236,14 @@ export function DashboardHeader({ user, locale }: DashboardHeaderProps) {
       icon: Users,
       roles: ["OWNER", "MANAGER"] as Role[],
       isActive: pathname === "/users" || pathname.startsWith("/users"),
+      group: "admin",
+    },
+    {
+      href: "/webhooks",
+      label: tNav("webhooks"),
+      icon: Webhook,
+      roles: ["OWNER", "MANAGER"] as Role[],
+      isActive: pathname === "/webhooks" || pathname.startsWith("/webhooks"),
       group: "admin",
     },
     {

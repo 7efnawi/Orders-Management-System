@@ -73,6 +73,18 @@ enum AuditAction {
   DISCOUNT_REJECT
 }
 
+enum WebhookDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum WebhookStatus {
+  RECEIVED
+  PROCESSED
+  DUPLICATE
+  FAILED
+}
+
 // ─────────────────────── Tenant Root ───────────────────────
 
 model Organization {
@@ -99,6 +111,9 @@ model Organization {
   dailyClosings   DailyClosing[]
   auditLogs       AuditLog[]
   storeSettings   StoreSettings?
+  webhookConfigs  ChannelWebhookConfig[]
+  productMappings ProductChannelMapping[]
+  webhookLogs     WebhookLog[]
 }
 
 // ─────────────────────── Lookup Tables ───────────────────────
@@ -135,9 +150,10 @@ model Brand {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  categories   Category[]
-  orders       Order[]
+  organization       Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  categories         Category[]
+  orders             Order[]
+  defaultForWebhooks ChannelWebhookConfig[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -154,8 +170,11 @@ model Platform {
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  orders       Order[]
+  organization    Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  orders          Order[]
+  webhookConfig   ChannelWebhookConfig?
+  productMappings ProductChannelMapping[]
+  webhookLogs     WebhookLog[]
 
   @@unique([organizationId, name])
   @@unique([organizationId, key])
@@ -214,9 +233,10 @@ model Product {
   categoryId     String
   isActive       Boolean @default(true)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  category     Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  orderItems   OrderItem[]
+  organization    Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category        Category                @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  orderItems      OrderItem[]
+  channelMappings ProductChannelMapping[]
 
   @@index([organizationId])
   @@index([categoryId])
@@ -309,7 +329,8 @@ model Order {
   requester    User?           @relation("DiscountRequester", fields: [discountRequestedBy], references: [id])
   approver     User?           @relation("DiscountApprover", fields: [discountApprovedBy], references: [id])
 
-  items OrderItem[]
+  items       OrderItem[]
+  webhookLogs WebhookLog[]
 
   @@unique([organizationId, orderNumber])
   @@unique([organizationId, platformId, externalId])
@@ -438,4 +459,82 @@ model StoreSettings {
   updatedAt      DateTime @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────── Webhooks Gateway (Phase 3B) ───────────────────────
+
+model ChannelWebhookConfig {
+  id                 String   @id @default(uuid())
+  organizationId     String
+  platformId         String   @unique
+  isEnabled          Boolean  @default(true)
+  webhookSecret      String
+  apiKeyHash         String   @unique
+  apiKeyPrefix       String
+  defaultBrandId     String?
+  outboundUrl        String?
+  outboundEvents     String[] @default(["ORDER_STATUS_CHANGED", "ITEM_AVAILABILITY_CHANGED"])
+  autoConfirmInbound Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  platform     Platform     @relation(fields: [platformId], references: [id], onDelete: Cascade)
+  defaultBrand Brand?       @relation(fields: [defaultBrandId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+}
+
+model ProductChannelMapping {
+  id             String   @id @default(uuid())
+  organizationId String
+  platformId     String
+  productId      String
+  externalSku    String
+  externalName   String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  platform     Platform     @relation(fields: [platformId], references: [id], onDelete: Cascade)
+  product      Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, platformId, externalSku])
+  @@index([organizationId, productId])
+  @@index([platformId])
+}
+
+model WebhookLog {
+  id              String           @id @default(uuid())
+  organizationId  String
+  platformId      String?
+  direction       WebhookDirection
+  eventType       String
+  channelKey      String?
+  externalOrderId String?
+  idempotencyKey  String?
+  requestHash     String?
+  endpointUrl     String?
+  requestHeaders  Json?
+  payload         Json
+  responseBody    Json?
+  httpStatus      Int?
+  status          WebhookStatus    @default(RECEIVED)
+  errorCode       String?
+  errorMessage    String?
+  orderId         String?
+  attemptCount    Int              @default(1)
+  lastAttemptAt   DateTime         @default(now())
+  replayedAt      DateTime?
+  createdAt       DateTime         @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  platform     Platform?    @relation(fields: [platformId], references: [id], onDelete: SetNull)
+  order        Order?       @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, direction, status])
+  @@index([organizationId, platformId, externalOrderId])
+  @@index([orderId])
 }

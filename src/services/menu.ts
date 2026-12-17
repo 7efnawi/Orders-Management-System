@@ -321,5 +321,19 @@ export async function updateProduct(
     return after;
   });
 
+  if (before.isActive !== updated.isActive) {
+    try {
+      const { dispatchProductAvailabilityWebhooks } = await import("./webhooks");
+      await dispatchProductAvailabilityWebhooks({
+        organizationId,
+        productId: updated.id,
+        productName: updated.name,
+        isActive: updated.isActive,
+      });
+    } catch (err) {
+      console.error("[menu:updateProduct:webhook]", err);
+    }
+  }
+
   return updated;
 }
